@@ -411,14 +411,7 @@ def op_time(ledger, a, out):
         text = (new.replace(tzinfo=None) if naive else new).isoformat(timespec="minutes")
     out.append(f"time: {ledger.get('in_game_datetime')} -> {text}")
     ledger["in_game_datetime"] = text
-    kept = []
-    for eff in ledger.get("timed_effects") or []:
-        exp = core.parse_ts(eff.get("expires_at")) if isinstance(eff, dict) else None
-        if exp is not None and exp <= new:
-            out.append(f"EXPIRED: {eff.get('name') or eff.get('effect') or eff}")
-        else:
-            kept.append(eff)
-    ledger["timed_effects"] = kept
+    out += core.expire_timed_effects(ledger, new)
 
 
 def _json_list(text):

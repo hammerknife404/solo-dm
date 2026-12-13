@@ -58,6 +58,7 @@ PROCEDURE_PATHS = {
         "Fixing the class split: importcharacter merge with patch.classes (re-derives hit_dice, "
         "keeping spent dice). Subclass or class-name fixes on one entry are writable.",
 }
+WHOLE_POOL = re.compile(r"^blind_pools\[[^\]]+\]$")
 DERIVED_HD = re.compile(r"^character\.hit_dice\.(current|max)$")
 
 SHORTHAND = [(re.compile(r"^(advancement|rest_state)(?=[.\[]|$)"), r"character.\1")]
@@ -277,7 +278,7 @@ def procedure_block(path: str, ledger: dict | None = None) -> str | None:
 
 
 def classify(ledger: dict, path: str, *, verb: str | None = None, retcon: bool = False,
-             at: str | None = None) -> tuple[int, str, list[str]]:
+             at: str | None = None, op: str | None = None) -> tuple[int, str, list[str]]:
     notes: list[str] = []
     if verb and verb.lower() in CLASS0_VERBS:
         return 0, f"read-only verb {verb!r}", notes
@@ -292,6 +293,8 @@ def classify(ledger: dict, path: str, *, verb: str | None = None, retcon: bool =
         if target < hz:
             return 3, f"pre-horizon retcon ({target.isoformat()} < horizon)", notes
         notes.append("target is post-horizon; state is still live")
+    if op == "remove" and WHOLE_POOL.match(path):
+        return 2, "removing a whole blind pool (its rolls are discarded, never rewritten)", notes
     for rules, cls in ((CLASS3_RULES, 3), (CLASS2_RULES, 2), (CLASS1_RULES, 1)):
         for pattern, reason in rules:
             if re.search(pattern, path):
@@ -482,7 +485,7 @@ def cmd_mutate(args, ledger: dict, live: Path, *, correction: bool) -> int:
         return _path_error(PathError(f"key {acc!r} not present (pass --create to add a new key "
                                      "deliberately)", path.rsplit(".", 1)[0], _keys_of(parent)))
 
-    tier, reason, cls_notes = classify(ledger, path)
+    tier, reason, cls_notes = classify(ledger, path, op=op)
     notes += cls_notes
     cascade = cascade_hints(ledger, path) if tier >= 2 else []
     title = "STATE CORRECTION" if correction else "SUDO OVERRIDE"
@@ -572,7 +575,7 @@ def cmd_revert(args, ledger: dict, live: Path) -> int:
     overrides = [e for e in ledger.get("sudo_overrides") or [] if isinstance(e, dict)]
     reverted = {e.get("reverts") for e in overrides if e.get("reverts")}
     applied = [e for e in overrides if e.get("path") and not e.get("reverts")
-               and e.get("override_id") not in reverted]
+               and e.get("op") != "log" and e.get("override_id") not in reverted]
     if not applied:
         raise core.ToolError(E_USAGE, "no revertible override on record")
     last = applied[-1]
@@ -619,7 +622,8 @@ def cmd_revert(args, ledger: dict, live: Path) -> int:
 
 def cmd_classify(args, ledger: dict) -> int:
     path, note = normalize_path(args.path)
-    tier, reason, notes = classify(ledger, path, verb=args.verb, retcon=args.retcon, at=args.at)
+    tier, reason, notes = classify(ledger, path, verb=args.verb, retcon=args.retcon,
+                                   at=args.at, op=args.op)
     print(f"class:  {tier} ({CLASS_NAMES[tier]})\npath:   {path}\nreason: {reason}")
     for n in ([note] if note else []) + notes:
         print(f"note:   {n}")
@@ -677,6 +681,8 @@ def main() -> int:
     p = sub.add_parser("classify"); p.add_argument("ledger"); p.add_argument("path")
     p.add_argument("--new"); p.add_argument("--verb"); p.add_argument("--retcon", action="store_true")
     p.add_argument("--at")
+    p.add_argument("--op", choices=["set", "add", "sub", "append", "remove"],
+                   help="the op you will apply; `remove` on blind_pools[id] is Class 2")
     p = sub.add_parser("explain"); p.add_argument("ledger"); p.add_argument("path")
     p.add_argument("--new"); p.add_argument("--reason", default="")
     for name in ("set", "correct"):

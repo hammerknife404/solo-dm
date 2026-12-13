@@ -51,6 +51,14 @@ OPEN_STATUSES = {"active", "interrupted", "recovery"}
 HIT_DIE_RE = re.compile(r"^d(4|6|8|10|12)$")
 
 
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_num(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def proficiency_for_level(level: int) -> int:
     """2014 proficiency bonus by total level. Universal across classes and
     sidekick classes, so it is a formula here, not a class table."""
@@ -82,31 +90,31 @@ def check_resource(obj: Any, path: str, errors: list[str]) -> None:
         errors.append(f"{path}: expected resource object")
         return
     for key in ("current", "max"):
-        if not isinstance(obj.get(key), (int, float)) or isinstance(obj.get(key), bool):
+        if not _is_num(obj.get(key)):
             errors.append(f"{path}.{key}: expected number")
     current, maximum = obj.get("current"), obj.get("max")
-    if isinstance(current, (int, float)) and isinstance(maximum, (int, float)):
+    if _is_num(current) and _is_num(maximum):
         if current < 0 or maximum < 0 or current > maximum:
             errors.append(f"{path}: require 0 <= current <= max")
 
 
 def _check_hp_and_death(creature: dict, label: str, errors: list[str]) -> None:
     cur, mx = creature.get("hp_current"), creature.get("hp_max")
-    if (not isinstance(cur, (int, float)) or not isinstance(mx, (int, float))
+    if (not _is_num(cur) or not _is_num(mx)
             or mx <= 0 or cur < 0 or cur > mx):
         errors.append(f"$.{label}: require 0 <= hp_current <= hp_max and hp_max > 0")
     temp = creature.get("temp_hp")
-    if isinstance(temp, (int, float)) and temp < 0:
+    if temp is not None and (not _is_num(temp) or temp < 0):
         errors.append(f"$.{label}.temp_hp: expected >= 0")
     death = creature.get("death_saves")
     require_keys(death, {"successes", "failures"}, f"$.{label}.death_saves", errors)
     if isinstance(death, dict):
         for key in ("successes", "failures"):
             value = death.get(key)
-            if not isinstance(value, int) or not 0 <= value <= 3:
+            if not _is_int(value) or not 0 <= value <= 3:
                 errors.append(f"$.{label}.death_saves.{key}: expected integer 0..3")
     exhaustion = creature.get("exhaustion")
-    if isinstance(exhaustion, (int, float)) and not 0 <= exhaustion <= 6:
+    if exhaustion is not None and (not _is_num(exhaustion) or not 0 <= exhaustion <= 6):
         errors.append(f"$.{label}.exhaustion: expected 0..6 (2014 exhaustion track)")
 
 
@@ -167,7 +175,7 @@ def _check_hit_dice(character: dict, level: int | None, errors: list[str]) -> No
     if not isinstance(hd, dict):
         return
     total_max = hd.get("max")
-    if level is not None and isinstance(total_max, int) and total_max != level:
+    if level is not None and _is_int(total_max) and total_max != level:
         errors.append(f"{path}.max: {total_max} does not match level {level}; "
                       "total Hit Dice always equal total level")
     classes = character.get("classes")
@@ -193,7 +201,7 @@ def _check_hit_dice(character: dict, level: int | None, errors: list[str]) -> No
         check_resource(pool, f"{path}.pools.{die}", errors)
         if isinstance(pool, dict):
             for key in sums:
-                if isinstance(pool.get(key), (int, float)):
+                if _is_num(pool.get(key)):
                     sums[key] += pool[key]
     for key, value in sums.items():
         if hd.get(key) != value:
@@ -354,7 +362,7 @@ def validate(data: Any) -> list[str]:
                             "events in advancement.log")
             if mode == "xp":
                 for key in ("xp_current", "xp_next"):
-                    if not isinstance(adv.get(key), int):
+                    if not _is_int(adv.get(key)):
                         errors.append(f"$.{creature_key}.advancement.{key}: xp mode requires an integer")
 
     # Rest state: absent = valid, present = exactly these keys, written by /rest.
@@ -419,7 +427,7 @@ def validate(data: Any) -> list[str]:
         if isinstance(abilities, dict):
             for key in ("str", "dex", "con", "int", "wis", "cha"):
                 value = abilities.get(key)
-                if isinstance(value, (int, float)) and not 1 <= value <= 30:
+                if value is not None and (not _is_num(value) or not 1 <= value <= 30):
                     errors.append(f"$.character.abilities.{key}: expected a raw ability score "
                                   f"1..30, got {value} (this field stores scores, not modifiers)")
         if "classes" in character:
@@ -436,7 +444,7 @@ def validate(data: Any) -> list[str]:
         if isinstance(sidekick, dict):
             _check_hp_and_death(sidekick, "sidekick", errors)
             sk_level, sk_pb = sidekick.get("level"), sidekick.get("proficiency_bonus")
-            if (isinstance(sk_level, int) and isinstance(sk_pb, int)
+            if (_is_int(sk_level) and _is_int(sk_pb)
                     and 1 <= sk_level <= 20 and sk_pb != proficiency_for_level(sk_level)):
                 errors.append(f"$.sidekick.proficiency_bonus: {sk_pb} does not match level "
                               f"{sk_level} (expected {proficiency_for_level(sk_level)})")
@@ -457,7 +465,7 @@ def validate(data: Any) -> list[str]:
         if isinstance(override, dict):
             if override.get("timestamp") is not None:
                 parse_datetime(override.get("timestamp"), f"{path}.timestamp", errors)
-            if "session" in override and (not isinstance(override["session"], int) or override["session"] < 0):
+            if "session" in override and (not _is_int(override["session"]) or override["session"] < 0):
                 errors.append(f"{path}.session: expected integer >= 0 (0 = outside any session)")
             if "tier" in override:
                 tier_val = override.get("tier")
@@ -470,7 +478,7 @@ def validate(data: Any) -> list[str]:
         if isinstance(correction, dict):
             if correction.get("timestamp") is not None:
                 parse_datetime(correction.get("timestamp"), f"{path}.timestamp", errors)
-            if "session" in correction and (not isinstance(correction["session"], int) or correction["session"] < 0):
+            if "session" in correction and (not _is_int(correction["session"]) or correction["session"] < 0):
                 errors.append(f"{path}.session: expected integer >= 0")
 
     for i, summary in enumerate(data.get("session_summaries") or []):
@@ -492,9 +500,9 @@ def validate(data: Any) -> list[str]:
                 seen_ids.add(pid)
                 values = pool.get("values")
                 next_index = pool.get("next_index")
-                if not isinstance(values, list) or any(not isinstance(v, int) or not 1 <= v <= 20 for v in values):
+                if not isinstance(values, list) or any(not _is_int(v) or not 1 <= v <= 20 for v in values):
                     errors.append(f"{path}.values: expected d20 results")
-                if not isinstance(next_index, int) or next_index < 0 or (isinstance(values, list) and next_index > len(values)):
+                if not _is_int(next_index) or next_index < 0 or (isinstance(values, list) and next_index > len(values)):
                     errors.append(f"{path}.next_index: outside pool range")
                 parse_datetime(pool.get("created_at"), f"{path}.created_at", errors)
 

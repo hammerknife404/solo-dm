@@ -467,6 +467,19 @@ def canonical_recharge(tag: Any) -> Any:
     return {"short": "short rest", "long": "long rest"}.get(norm, tag)
 
 
+def expire_timed_effects(ledger: dict, now_dt: datetime) -> list[str]:
+    """Remove timed_effects whose expires_at <= now_dt; return report lines."""
+    kept, expired = [], []
+    for eff in ledger.get("timed_effects") or []:
+        exp = parse_ts(eff.get("expires_at")) if isinstance(eff, dict) else None
+        if exp is not None and exp <= now_dt:
+            expired.append(f"EXPIRED: {eff.get('name') or eff.get('effect') or eff}")
+        else:
+            kept.append(eff)
+    ledger["timed_effects"] = kept
+    return expired
+
+
 # ---------------------------------------------------------------------------
 # Campaign Memory Anchor + memory record
 # ---------------------------------------------------------------------------
@@ -525,6 +538,7 @@ def render_anchor(ledger: dict) -> str:
 RECORD_BEGIN = "=== CAMPAIGN MEMORY RECORD ==="
 RECORD_JSON = "--- RECOVERY_SNAPSHOT_JSON ---"
 RECORD_END = "=== END CAMPAIGN MEMORY RECORD ==="
+ANCHOR_MARK = "--- HUMAN ANCHOR ---"
 
 
 def render_memory_record(ledger: dict) -> str:
@@ -536,7 +550,7 @@ def render_memory_record(ledger: dict) -> str:
         f"LAST_STATE_SAVE: {sm.get('last_state_save', '?')}",
         f"SAVE_TYPE: {sm.get('save_type', '?')}",
         f"CONTENT_HASH: {sm.get('content_hash', '?')}",
-        "--- HUMAN ANCHOR ---",
+        ANCHOR_MARK,
         render_anchor(ledger),
         RECORD_JSON,
         json.dumps(ledger, indent=2, ensure_ascii=False),
@@ -557,8 +571,11 @@ def parse_memory_record(text: str) -> dict:
     except json.JSONDecodeError as exc:
         raise ToolError(E_USAGE, f"RECOVERY_SNAPSHOT_JSON does not parse ({exc}); the record "
                         "was truncated or altered in storage") from None
+    # Header keys come only from above the anchor: anchor text (objectives,
+    # NPC notes) can contain lines that look like header keys.
+    header_text = text.split(RECORD_JSON, 1)[0].split(ANCHOR_MARK, 1)[0]
     header = {}
-    for line in text.split(RECORD_JSON, 1)[0].splitlines():
+    for line in header_text.splitlines():
         if ":" in line and line.split(":", 1)[0].isupper():
             key, value = line.split(":", 1)
             header[key.strip()] = value.strip()
@@ -579,7 +596,7 @@ def emit_memory_record(ledger: dict, memory_out: str | None) -> None:
         Path(memory_out).parent.mkdir(parents=True, exist_ok=True)
         Path(memory_out).write_text(record + "\n", encoding="utf-8")
         print(f"\nMemory record written to {memory_out} (store it verbatim; one per campaign).")
-        print("\n--- HUMAN ANCHOR ---")
+        print("\n" + ANCHOR_MARK)
         print(render_anchor(ledger))
     else:
         print("\n--- Persist this to platform memory verbatim (one record per campaign) ---\n")
