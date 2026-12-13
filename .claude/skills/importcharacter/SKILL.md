@@ -48,6 +48,19 @@ the arithmetic and the write.
    Never overwrites an existing file.
 6. Start play with /startsession (`resume` opens session 1).
 
+## Sidekick
+
+Optional, at setup or later by re-import. Build it from a stat block of CR 1
+or lower with the player, using the sidekick class rules in
+`rules-local/sidekicks.md` (Claude Code) or `sidekicks.md` in Project
+knowledge (claude.ai). Those are the player's own copy of Tasha's. If neither
+exists, say so; never build one from memory. Put it in `setup.json` as
+`sidekick` with `class` (Expert / Spellcaster / Warrior), `level` 1,
+`abilities`, the stat block's HP, `hit_dice` `{"current": 1, "max": 1, "die":
+"<stat-block die>"}`, attacks, features, and a recharge tag on every pool.
+Engine conventions: `references/sidekicks.md`. Joining a higher-level
+character: import at 1, then `/levelup --actor sidekick` once per level.
+
 ## Starter campaign
 
 "Start the starter campaign" / "just let me play": use `starter/` (Claude

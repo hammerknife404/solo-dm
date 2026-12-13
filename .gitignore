@@ -7,3 +7,7 @@ campaigns/*/live_*.json
 
 # personal DM style (copy of DM-STYLE-TEMPLATE.md)
 CLAUDE.local.md
+
+# your own copies of non-open rules (e.g. Tasha's sidekicks); never committed
+rules-local/*
+!rules-local/README.md

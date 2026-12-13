@@ -25,6 +25,9 @@ by hand after every save. Full guide: https://github.com/hammerknife404/solo-dm/
    - the **3 SRD files** in `claude-ai/srd/` (level-ups read class tables
      from them)
    - your character sheet (PDF or export), if you have one
+   - with a sidekick: your own copy of the Sidekicks section of *Tasha's
+     Cauldron of Everything*, as `sidekicks.md` (not open content, so not
+     bundled)
    - optional: paste `DM-STYLE-TEMPLATE.md` into the Project instructions
      and edit it (tone, pacing, lethality). The engine handles rules, not
      voice.

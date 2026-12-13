@@ -30,6 +30,10 @@ Multiclass (character only)
   pools), the HP gain uses that class's die, and patch.subclass lands on that
   class. patch.hit_dice is refused once classes exist (it is derived).
 
+Sidekick classes are not SRD: the values come from the player's own copy of
+the book (see engine/references/sidekicks.md); this tool checks the
+invariants above, not the class table.
+
 Exit codes: 0 ok, 4 trigger not fired, 10 usage, 12 patch conflict, 13 validation.
 """
 
@@ -342,9 +346,15 @@ def main() -> int:
         print(f"hp_method: {adv.get('hp_method')}  (campaign-level, committed at setup)")
         print(f"proficiency_bonus at {args.to}: {core.proficiency_for_level(args.to)}"
               + ("  ** rises this level **" if args.to in PB_LEVELS else ""))
-        print("\nAsk the player (their authority; never pick for them): subclass if due; ASI/feat at "
-              "4/8/12/16/19 (+Fighter 6/14, Rogue 10); fighting style; expertise; spells.")
-        source = "the approved sidekick source" if args.actor == "sidekick" else "the SRD class table"
+        if args.actor == "sidekick":
+            print(f"\nsidekick class: {creature.get('class')}. Ask the player (their authority) whatever "
+                  "that class table offers at this level: ASI, expertise, skills, spells.")
+        else:
+            print("\nAsk the player (their authority; never pick for them): subclass if due; ASI/feat at "
+                  "4/8/12/16/19 (+Fighter 6/14, Rogue 10); fighting style; expertise; spells.")
+        source = ("the sidekick class table (Tasha's: rules-local/sidekicks.md, or sidekicks.md in "
+                  "Project knowledge; never from memory -- if absent, stop and say so)"
+                  if args.actor == "sidekick" else "the SRD class table")
         print(f"Recompute from {source} and put in the patch: " + ", ".join(MANDATORY[args.actor])
               + ", spell_slots, class_resources (new pools need a recharge tag)"
               + (", attacks" if args.actor == "sidekick" else ""))

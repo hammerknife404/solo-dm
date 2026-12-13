@@ -44,6 +44,7 @@ campaigns/<slug>/ledger_<slug>.json   durable save (commit it)
 campaigns/<slug>/live_<slug>.json     live state (git-ignored)
 campaigns/<slug>/memory_<slug>.md     memory record (--memory-out)
 srd/*.md                              SRD 5.1 rules text, verbatim (see srd/README.md)
+rules-local/                          your own non-open rules, e.g. Tasha's sidekicks (git-ignored)
 ```
 
 `srd/` files are 48k-120k est. tokens each: `grep -n` for the heading and read
@@ -55,6 +56,7 @@ only that section, never the whole file. Rulings come from there, not memory.
 - `engine/references/ledger-fields.md` -- field conventions, retcon horizon, blind pools
 - `engine/references/persistence.md` -- Claude Code vs claude.ai Projects, memory record
 - `engine/references/migration.md` -- 2.0.0 and legacy migration
+- `engine/references/sidekicks.md` -- sidekick rules source and engine conventions
 - `engine/references/ledger-schema.json`, `example-ledger.json`
 
 Campaign doctrine (tone, pacing, state-display format) lives in the player's

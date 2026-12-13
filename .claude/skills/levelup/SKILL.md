@@ -37,7 +37,8 @@ python3 scripts/levelup_tool.py plan live_<slug>.json --to N [--actor sidekick]
 
 Ask only what applies at N (player authority, never pick for them): subclass,
 ASI or feat (4/8/12/16/19, Fighter 6/14, Rogue 10), fighting style, expertise,
-spells. Multiclassed or multiclassing: which class takes the level; feature
+spells. A sidekick: whatever its class table offers at N (ASI, expertise,
+skills, spells). Multiclassed or multiclassing: which class takes the level; feature
 levels then follow that CLASS's level. A new class needs its prerequisites
 (2014: 13+ in the primary abilities of current and new class) -- DM check.
 
@@ -46,9 +47,14 @@ levels then follow that CLASS's level. A new class needs its prerequisites
 Read the class table, never recall it: Claude Code, `srd/01-races-and-classes.md`
 (`grep -n '^# <Class>'`, then read that section only -- the file is ~48k est.
 tokens); claude.ai, `srd-core-rules-and-classes.md` in Project knowledge.
-Sidekick classes are not in the SRD: use the approved sidekick source. Mandatory: `proficiency_bonus`, `features`, and for the
-character `saving_throws`, `skills`; for a sidekick at 5/9/13/17 also
-`attacks` with every bonus and DC raised. Restate unchanged values.
+Sidekick classes (Tasha's; not SRD) come from `rules-local/sidekicks.md` (or
+`.pdf`) in Claude Code, `sidekicks.md` in Project knowledge on claude.ai.
+That is the player's own copy. If neither exists, say so and stop; never level
+a sidekick from memory. Engine conventions: `references/sidekicks.md`.
+
+Mandatory: `proficiency_bonus`, `features`, and for the character
+`saving_throws`, `skills`; for a sidekick at 5/9/13/17 also `attacks` with
+every bonus and DC raised. Restate unchanged values.
 
 ```json
 {
