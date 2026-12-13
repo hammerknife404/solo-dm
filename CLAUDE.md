@@ -62,3 +62,5 @@ and project instructions, which are not in this repo.
 - `python3 -m pytest -q tests/` before committing.
 - `python3 tools/package_skills.py` builds `dist/*.skill` for claude.ai upload.
 - `python3 tools/build_bundle.py` builds one shareable zip (skills + project).
+- Release: Actions → Release → Run workflow with `vX.Y.Z` (or push the tag);
+  it tests, builds the zip, and publishes it with `tools/release-notes.md`.
