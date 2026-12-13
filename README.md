@@ -77,8 +77,9 @@ Full guide: **[the wiki](https://github.com/hammerknife404/solo-dm/wiki)**:
 
 - Not 2024 rules: no Weapon Mastery, no Heroic Inspiration.
 - Not a party simulator: one PC and at most one sidekick.
-- No rules text is built in. Level-ups read class tables from the SRD 5.1
-  you supply.
+- Rules come from the SRD 5.1 text in [`srd/`](srd/), not Claude's memory.
+  Anything outside the SRD (other subclasses, most feats, sidekick classes)
+  you supply yourself.
 
 ## Contributing
 

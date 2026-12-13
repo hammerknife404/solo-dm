@@ -43,7 +43,11 @@ file is only the map. Shared code and docs exist once, in `engine/`.
 campaigns/<slug>/ledger_<slug>.json   durable save (commit it)
 campaigns/<slug>/live_<slug>.json     live state (git-ignored)
 campaigns/<slug>/memory_<slug>.md     memory record (--memory-out)
+srd/*.md                              SRD 5.1 rules text, verbatim (see srd/README.md)
 ```
+
+`srd/` files are 48k-120k est. tokens each: `grep -n` for the heading and read
+only that section, never the whole file. Rulings come from there, not memory.
 
 ## References (read when the skill says to)
 

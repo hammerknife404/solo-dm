@@ -6,7 +6,7 @@ on every write. HP, slots, Hit Dice, rests, level-ups, time and saves come
 from tools, never from Claude's memory.
 
 ```
-claude-ai/              9 .skill files: upload these to claude.ai
+claude-ai/              9 .skill files (upload as skills) + srd/ (3 Project files)
 claude-code/            the same engine as a project folder for Claude Code
 DM-STYLE-TEMPLATE.md    Claude's DM voice, tone and difficulty: copy and edit
 ```
@@ -18,11 +18,12 @@ by hand after every save. Full guide: https://github.com/hammerknife404/solo-dm/
 ## A. claude.ai (browser or app)
 
 1. **Settings:** turn on code execution / file creation, and Skills.
-2. **Upload** every file in `claude-ai/` as a skill (Skills section of
+2. **Upload** every `.skill` file in `claude-ai/` as a skill (Skills section of
    Settings → Capabilities, or Customize → Skills, depending on your app
    version). All 9 are required; they share one validator.
 3. **Create a Project** for the campaign. Add to its knowledge:
-   - the **SRD 5.1** (level-ups read class tables from it)
+   - the **3 SRD files** in `claude-ai/srd/` (level-ups read class tables
+     from them)
    - your character sheet (PDF or export), if you have one
    - optional: paste `DM-STYLE-TEMPLATE.md` into the Project instructions
      and edit it (tone, pacing, lethality). The engine handles rules, not
@@ -47,8 +48,7 @@ claude
 ```
 
 Then say **"new campaign"** or **/startsession**. Saves go to
-`campaigns/<slug>/`. Put the SRD 5.1 in the folder so level-ups can read the
-class tables. For your own DM style, copy `DM-STYLE-TEMPLATE.md` to
+`campaigns/<slug>/`. The SRD 5.1 is already in `srd/`. For your own DM style, copy `DM-STYLE-TEMPLATE.md` to
 `claude-code/CLAUDE.local.md` and edit it (Claude Code loads it with
 `CLAUDE.md`; it is git-ignored). Here the skills hold copies of `engine/lib`;
 in the source repo they are symlinks.
