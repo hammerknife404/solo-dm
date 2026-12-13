@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build one shareable zip: claude.ai uploads + a ready-to-open Claude Code project.
 
-  python3 tools/build_bundle.py [--out dist]
+  python3 tools/build_bundle.py [--out dist] [--version vX.Y.Z]
 
   solo-dm-engine/
     START-HERE.md        quickstart for both paths (tools/bundle-readme.md)
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -94,11 +95,16 @@ def add_tree(zf: zipfile.ZipFile, rel: str, arc_root: str) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", default=str(ROOT / "dist"))
+    ap.add_argument("--version", help="release tag (vX.Y.Z): names the zip and the START-HERE build line")
     args = ap.parse_args()
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    ver = version()
-    target = out_dir / f"{TOP}-{ver}.zip"
+    build = version()
+    if args.version and not re.fullmatch(r"v\d+\.\d+\.\d+", args.version):
+        print(f"--version must look like v5.1.0, got {args.version!r}", file=sys.stderr)
+        return 10
+    ver = f"{args.version} ({build})" if args.version else build
+    target = out_dir / f"{TOP}-{args.version or build}.zip"
 
     with tempfile.TemporaryDirectory() as tmp, \
             zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:

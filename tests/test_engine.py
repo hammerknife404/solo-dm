@@ -636,11 +636,12 @@ def test_packaged_skills_are_self_contained(tmp_path):
 
 
 def test_share_bundle(tmp_path):
-    subprocess.run([sys.executable, str(ROOT / "tools" / "build_bundle.py"), "--out", str(tmp_path)],
-                   check=True, capture_output=True)
-    (bundle,) = tmp_path.glob("solo-dm-engine-*.zip")
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build_bundle.py"), "--out", str(tmp_path),
+                    "--version", "v9.9.9"], check=True, capture_output=True)
+    bundle = tmp_path / "solo-dm-engine-v9.9.9.zip"
     with zipfile.ZipFile(bundle) as zf:
         names = zf.namelist()
+        assert "Build v9.9.9 (" in zf.read("solo-dm-engine/START-HERE.md").decode()
         assert zf.testzip() is None
         assert not any((i.external_attr >> 16) & 0o170000 == 0o120000 for i in zf.infolist())  # no symlinks
     assert "solo-dm-engine/START-HERE.md" in names
