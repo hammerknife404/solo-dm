@@ -64,3 +64,5 @@ and project instructions, which are not in this repo.
 - `python3 tools/build_bundle.py` builds one shareable zip (skills + project).
 - Release: Actions → Release → Run workflow with `vX.Y.Z` (or push the tag);
   it tests, builds the zip, and publishes it with `tools/release-notes.md`.
+- Wiki: edit `wiki/*.md`; merging to main publishes it (`wiki.yml`). Update it
+  with any player-visible behavior change.

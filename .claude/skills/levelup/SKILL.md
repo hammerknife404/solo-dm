@@ -89,5 +89,5 @@ python3 scripts/levelup_tool.py apply live_<slug>.json --to N --patch patch.json
 Show the printed build diff. If the sidekick advances in step, repeat with
 `--actor sidekick`. Then /checkpoint immediately.
 
-Multiclassing, retrains, rebuilds, and converting a stat-block companion into a
+Retrains, rebuilds, and converting a stat-block companion into a
 sidekick: re-import / setup work, not this tool.

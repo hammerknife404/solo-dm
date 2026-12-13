@@ -10,7 +10,7 @@ claude-ai/     9 .skill files: upload these to claude.ai
 claude-code/   the same engine as a project folder for Claude Code
 ```
 
-Pick one path.
+Pick one path. Full guide: https://github.com/hammerknife404/solo-dm/wiki
 
 ## A. claude.ai (browser or app)
 
