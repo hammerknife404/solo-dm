@@ -145,10 +145,11 @@ def parse_group(raw_group: str) -> dict[str, Any]:
 
     spec = parse_die(text)
     if spec["sides"] == 20 and spec["count"] > 1 and spec["keep_mode"] is None and mode is None:
+        mod_s = f"{spec['modifier']:+d}" if spec["modifier"] else ""
         raise NotationError(
             f"bare {spec['count']}d20 with no keep-mode or adv/dis is not a valid 5e construct "
             f"(it silently sums independent d20s into one total and hides natural 20s); "
-            f"use {spec['count']}x1d20{'+' if spec['modifier'] >= 0 else ''}{spec['modifier'] or ''} "
+            f"use {spec['count']}x1d20{mod_s} "
             "for independent rolls, or add khN/klN if a keep-best mechanic is actually intended"
         )
     if spec["count"] * repeat * (2 if critical else 1) > MAX_TOTAL_DICE:

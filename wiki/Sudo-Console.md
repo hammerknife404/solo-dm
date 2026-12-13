@@ -32,6 +32,10 @@ character.hit_dice.pools.d8.current  character.classes[class=Rogue].subclass
 | 2 wide | time, location, objective, NPC status, quests, clocks, factions, campaign config, class/subclass/species | one-line blast radius, your explicit **yes**, then checkpoint |
 | 3 frozen | anything before the last save, edits to history, save metadata, blind-pool values, invented dice | **refused**: `explain` prints a plan instead |
 
+Removing a whole blind pool (e.g. the party left that dungeon) is Class 2:
+`/sudo remove blind_pools[crypt]`. Its rolls are discarded, never rewritten;
+editing or replacing a pool stays frozen.
+
 ## Always refused (procedure-owned)
 
 | Path | Use instead |

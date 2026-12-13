@@ -61,4 +61,5 @@ With mixed dice (e.g. Ranger d10 + Rogue d8):
 ## Clock
 
 The rest ends at an in-game ISO time; the clock moves there. An end time
-earlier than now is refused.
+earlier than now is refused. Timed effects that end during the rest (Mage
+Armor, Bless, ...) expire automatically.

@@ -407,14 +407,18 @@ def cmd_apply(args) -> int:
         diffs.append(f"{label}.rest_state.last_{args.type}_rest_end = {args.end_time}")
     if advance:
         ledger["in_game_datetime"] = args.end_time
+        end_dt = core.parse_ts(args.end_time)
+        if end_dt is not None:
+            diffs += core.expire_timed_effects(ledger, end_dt)
 
     core.write_or_raise(ledger, live)
     print(f"=== REST APPLIED ({args.type}) ===")
     print("\n".join(f"  {l}" for l in lines + clock_notes + diffs))
     for s in skipped_all:
         print(f"  {s}")
-    print("\nLive file updated; ledger_revision unchanged. Next: expire timed effects / tick clocks "
-          "for the elapsed time, render the Expanded state display, offer /checkpoint.")
+    print("\nLive file updated; ledger_revision unchanged. Timed effects that ended during the "
+          "rest are expired (listed above). Next: tick clocks for the elapsed time, render the "
+          "Expanded state display, offer /checkpoint.")
     return core.E_OK
 
 

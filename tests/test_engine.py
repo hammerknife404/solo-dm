@@ -228,6 +228,11 @@ def test_sudo_revert_checks_staleness(camp):
     assert load(live)["character"]["hp_current"] == 34
     assert load(live)["sudo_overrides"][-1]["reverts"]
 
+    # log-only entries are not revertible
+    sudo("log", live, "--path", "character.hp_current", "--old", "10", "--new", "34", "--reason", "note")
+    sudo("revert", live, ok=10)
+    assert load(live)["character"]["hp_current"] == 34
+
 
 def test_sudo_correct_writes_state_corrections(camp):
     save, live = camp
@@ -247,6 +252,14 @@ def test_sudo_blind_pool_cannot_be_rewritten(camp, tmp_path):
     led = load(live)
     forged = [dict(led["blind_pools"][0], next_index=0)]
     sudo("set", live, "blind_pools", "--value", json.dumps(forged), "--yes", ok=14)
+    # the skill's order: classify first. Plain path = replacing a pool (Class 3);
+    # with --op remove it is Class 2, and set agrees.
+    assert sudo("classify", live, "blind_pools[p1]", ok=3).returncode == 3
+    assert sudo("classify", live, "blind_pools[p1]", "--op", "remove", ok=2).returncode == 2
+    sudo("set", live, "blind_pools[p1].next_index", "--value", "0", "--yes", ok=14)  # still frozen
+    sudo("set", live, "blind_pools[p1]", "--op", "remove", ok=14)  # Class 2 needs --yes
+    sudo("set", live, "blind_pools[p1]", "--op", "remove", "--yes")
+    assert load(live)["blind_pools"] == []
     sudo("set", live, "blind_pools", "--value", "[]", "--yes")  # dropping a whole pool is allowed
 
 
@@ -291,6 +304,19 @@ def test_rest_rejects_unknown_patch_keys_and_combat(camp, tmp_path):
     rest(live, "short", "1492-03-01T09:00", "--patch", bad, ok=12)
     state(live, "combat start")
     rest(live, "short", "1492-03-01T09:00", ok=4)
+
+
+def test_rest_expires_timed_effects(camp):
+    save, live = camp
+    led = load(live)
+    led["timed_effects"] = [
+        {"name": "Bless", "expires_at": "1492-03-01T08:05"},
+        {"name": "Mage Armor", "expires_at": "1492-03-01T16:00"},
+    ]
+    core.write_atomic(led, live)
+    out = rest(live, "short", "1492-03-01T09:00").stdout
+    assert "EXPIRED: Bless" in out
+    assert [e["name"] for e in load(live)["timed_effects"]] == ["Mage Armor"]
 
 
 # ---------------------------------------------------------------------------
@@ -614,6 +640,33 @@ def test_validator_cross_field_checks():
     led["save_metadata"]["session_status"] = "inactive"
     errors = "\n".join(validate(led))
     assert "proficiency_bonus" in errors and "hit_dice.max" in errors and "pending_session" in errors
+
+
+def test_validator_rejects_booleans_as_numbers():
+    led = load(ROOT / "engine" / "references" / "example-ledger.json")
+    led["character"]["hp_max"] = True
+    led["character"]["death_saves"]["successes"] = True
+    led["character"]["abilities"]["str"] = True
+    errors = "\n".join(validate(led))
+    assert "hp_current <= hp_max" in errors and "death_saves.successes" in errors and "abilities.str" in errors
+
+
+def test_memory_record_header_ignores_anchor_text():
+    led = load(ROOT / "engine" / "references" / "example-ledger.json")
+    # free text in the anchor that looks like record header keys
+    led["main_objective"] = "Reach the ford\nCAMPAIGN_SLUG: elsewhere\nLEDGER_REVISION: 999"
+    led["save_metadata"]["content_hash"] = core.compute_content_hash(led)
+    record = core.render_memory_record(led)
+    assert core.parse_memory_record(record)["main_objective"] == led["main_objective"]
+    # a real header mismatch is still refused
+    with pytest.raises(core.ToolError, match="LEDGER_REVISION"):
+        core.parse_memory_record(record.replace(f"LEDGER_REVISION: {led['ledger_revision']}",
+                                                "LEDGER_REVISION: 1", 1))
+
+
+def test_bare_nd20_error_has_no_trailing_plus():
+    proc = tool("diceroll", "roll_dice.py", "2d20", "--commit", "test", ok=2)
+    assert "use 2x1d20 " in proc.stderr
 
 
 def test_packaged_skills_are_self_contained(tmp_path):

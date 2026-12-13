@@ -35,8 +35,10 @@ totals; edit `character.hit_dice.pools.<die>.current`.
 - Save provenance: `save_metadata.*`, `ledger_revision`, `schema_version`,
   `engine_version`, `campaign_slug`, `pending_session` timestamps.
 - Blind pools: `values`, `next_index`, `pool_id`, `created_at`, or replacing a
-  whole pool. A bare `blind_pools` write may only remove whole pools; new
-  pools come only from `state_tool 'pool-add ... --roll FILE'`.
+  whole pool. Removing a whole pool is Class 2: `classify ... blind_pools[<id>]
+  --op remove`, then `set ... blind_pools[<id>] --op remove --yes` (a bare
+  `blind_pools` write may also only remove whole pools). New pools come only
+  from `state_tool 'pool-add ... --roll FILE'`.
 - Fabricated dice. /sudo sets outcomes and says so; it never reports a roll
   that `roll_dice.py` did not execute and never rerolls a resolved result.
 - Platform safety requirements.

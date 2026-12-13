@@ -61,12 +61,14 @@ python3 scripts/rest_tool.py apply live_<slug>.json --type short|long \
 - The sidekick rests automatically when present and eligible, and gets its own
   `rest_state`. `--no-sidekick` if it isn't resting with the party.
 - The clock moves to `--end-time` (ISO); an end time before now is refused.
+  Timed effects whose `expires_at` falls before it expire, as with `time`.
 - The tool reports pools it did not recharge; handle `dawn` etc. explicitly
   (`state_tool 'restore ...'` when the trigger happens).
 
 ## 4. After
 
-Tick clocks for the elapsed time, show the Expanded state display, offer
+Timed effects that ended during the rest are already expired (apply lists
+them). Tick clocks for the elapsed time, show the Expanded state display, offer
 /checkpoint (always after a long rest).
 
 Prose clock: `--end-time` must still be ISO for bookkeeping; pass
