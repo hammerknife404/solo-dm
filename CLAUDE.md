@@ -63,7 +63,9 @@ and project instructions, which are not in this repo.
   (Python 3.10 and 3.13).
 - `python3 tools/package_skills.py` builds `dist/*.skill` for claude.ai upload.
 - `python3 tools/build_bundle.py` builds one shareable zip (skills + project).
-- Release: Actions → Release → Run workflow with `vX.Y.Z` (or push the tag);
-  it tests, builds the zip, and publishes it with `tools/release-notes.md`.
+- Release: add `tools/changelog/vX.Y.Z.md` (highlights), then Actions → Release
+  → Run workflow with `vX.Y.Z` (or push the tag); it tests, builds the zip,
+  publishes it with `tools/release-notes.md`, and regenerates the wiki's
+  Release-Notes page (`tools/wiki_release_notes.py`, never hand-edited).
 - Wiki: edit `wiki/*.md`; merging to main publishes it (`wiki.yml`). Update it
   with any player-visible behavior change.

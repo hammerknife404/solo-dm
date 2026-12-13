@@ -2,6 +2,8 @@
 #   Actions -> Release -> Run workflow -> version (e.g. v5.1.0)
 #   or: push a tag vX.Y.Z
 # Tests must pass first; an existing release is never overwritten.
+# Highlights: put them in tools/changelog/vX.Y.Z.md before releasing; they
+# head the release notes and the wiki's Release-Notes page.
 name: Release
 
 on:
@@ -15,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # start wiki.yml (a release made with this token can't trigger it)
 
 concurrency:
   group: release
@@ -52,7 +55,12 @@ jobs:
       - name: Build bundle
         run: |
           python tools/build_bundle.py --out dist --version "$VERSION"
-          sed "s/{VERSION}/$VERSION/g" tools/release-notes.md > dist/notes.md
+          {
+            if [ -f "tools/changelog/$VERSION.md" ]; then
+              echo "## What's new in $VERSION"; echo; cat "tools/changelog/$VERSION.md"; echo
+            fi
+            sed "s/{VERSION}/$VERSION/g" tools/release-notes.md
+          } > dist/notes.md
 
       - name: Publish release
         run: |
@@ -60,3 +68,6 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Solo DM Engine $VERSION" \
             --notes-file dist/notes.md --generate-notes
+
+      - name: Update wiki release notes
+        run: gh workflow run wiki.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
