@@ -208,6 +208,21 @@ def test_effect_expiry_keeps_temp_hp_it_does_not_own(camp):
     assert load(live)["character"]["temp_hp"] == 3
 
 
+def test_temp_hp_swap_lets_player_take_lower_pool(camp):
+    """SRD 5.1: with temp HP already up, the player chooses which pool to keep."""
+    save, live = camp
+    state(live, "temp 9", "temp 4")
+    assert load(live)["character"]["temp_hp"] == 9  # default keeps the higher pool
+    state(live, "temp 4 --swap")
+    assert load(live)["character"]["temp_hp"] == 4
+    # a lower, longer-lasting effect grant can be taken too, and owns the pool
+    state(live, "temp 9", "effect add False Life --for 1h --temp-hp 5 --swap")
+    assert load(live)["character"]["temp_hp"] == 5
+    assert effects(live)["False Life"]["temp_hp_active"] is True
+    state(live, "time +1h")
+    assert load(live)["character"]["temp_hp"] == 0
+
+
 def test_losing_concentration_ends_the_effect(camp):
     save, live = camp
     state(live, "effect add Bless --for 1m --concentration", "effect add Mage Armor --for 8h")

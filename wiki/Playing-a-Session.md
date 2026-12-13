@@ -17,7 +17,8 @@ flowchart LR
 
 ## What gets tracked for you
 
-Damage (temp HP first, resistances, crits at 0 HP), healing, death saves,
+Damage (temp HP first, resistances, crits at 0 HP), healing, temp HP (the
+higher pool stays unless you choose the new one), death saves,
 spell slots and class resources, ammunition and consumables, loot, coin (with
 change-making), conditions, exhaustion, concentration (with the DC on
 damage), time, and combat start, turn order and end. Milestones and XP too.

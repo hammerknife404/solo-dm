@@ -14,7 +14,8 @@ HP / life                                 (--who character|sidekick, default cha
                                           death-save failures (2 on --crit); massive damage
                                           = instant death; reports the concentration DC
   heal N                                  from 0: conscious, death saves reset
-  temp N                                  temp HP = max(current temp, N) (never stacks)
+  temp N [--swap]                         temp HP never stacks; keeps the higher pool unless
+                                          --swap (the player takes the new, lower one: SRD 5.1)
   death-save success|failure|nat1|nat20   needs 0 HP; 3 successes -> stable; 3 failures -> dead
 Resources
   spend POOL [N] | restore POOL [N]       POOL = spell_slots.<lvl> | class_resources.<name>
@@ -27,11 +28,12 @@ Status
   inspiration on|off
 Timed effects                             (--who = caster/bearer, default character)
   effect add NAME --for 1m|10m|1h|8h|1d | --until ISO | --indefinite
-             [--concentration] [--temp-hp N] [--note TEXT]
+             [--concentration] [--temp-hp N [--swap]] [--note TEXT]
                                           --concentration: sets who's concentration; losing it
                                           (failed save, new spell, 0 HP) ends the effect, and the
                                           effect expiring ends the concentration. --temp-hp: grants
-                                          temp HP (max rule); expiry removes what is left of it.
+                                          temp HP (higher pool kept unless --swap); expiry removes
+                                          what is left of it.
                                           Re-adding the same NAME for the same who refreshes it.
   effect end NAME                         dispelled / dismissed early; same cleanup as expiry
 Clock / combat
@@ -278,10 +280,17 @@ def op_temp(ledger, a, out):
     c = actor(ledger, a.who)
     n = num(a.amount, "temp")
     old = c.get("temp_hp", 0)
-    c["temp_hp"] = max(old, n)
-    if n > old:
+    take = n > old or (a.swap and n != old)
+    if take:
         core.release_temp_hp_grants(ledger, a.who)
-    out.append(f"{a.who}: temp HP {old}->{c['temp_hp']}" + (" (kept higher; temp HP never stacks)" if n < old else ""))
+        c["temp_hp"] = n
+    if n < old and a.swap:
+        why = " (player keeps the new pool; temp HP never stacks)"
+    elif n < old:
+        why = " (kept higher; temp HP never stacks; --swap if the player wants the new one)"
+    else:
+        why = ""
+    out.append(f"{a.who}: temp HP {old}->{c['temp_hp']}{why}")
 
 
 def op_death_save(ledger, a, out):
@@ -511,14 +520,16 @@ def op_effect(ledger, a, out):
     if temp:
         cur = c.get("temp_hp", 0)
         eff["temp_hp"] = temp
-        if temp >= cur:
+        if temp >= cur or a.swap:
             core.release_temp_hp_grants(ledger, a.who)
             c["temp_hp"] = temp
             eff["temp_hp_active"] = True
-            out.append(f"{a.who}: temp HP {cur}->{temp} (from {name})")
+            out.append(f"{a.who}: temp HP {cur}->{temp} (from {name}"
+                       + ("; player keeps the new pool)" if temp < cur else ")"))
         else:
             eff["temp_hp_active"] = False
-            out.append(f"{a.who}: temp HP stays {cur} (higher than {name}'s {temp}; temp HP never stacks)")
+            out.append(f"{a.who}: temp HP stays {cur} (higher than {name}'s {temp}; temp HP never "
+                       "stacks; --swap if the player wants the new one)")
     if a.note:
         eff["note"] = " ".join(a.note)
     ledger["timed_effects"].append(eff)
@@ -676,7 +687,7 @@ def build_parser() -> ArgParser:
     p("damage", op_damage, A("amount"), A("--half", action="store_true"),
       A("--double", action="store_true"), A("--crit", action="store_true"))
     p("heal", op_heal, A("amount"))
-    p("temp", op_temp, A("amount"))
+    p("temp", op_temp, A("amount"), A("--swap", action="store_true"))
     p("death-save", op_death_save, A("result", choices=["success", "failure", "nat1", "nat20"]))
     p("spend", op_spend, A("pool"), A("n", nargs="?", default="1"))
     p("restore", lambda l, a, o: op_spend(l, a, o, restore=True), A("pool"), A("n", nargs="?", default="1"))
@@ -688,7 +699,8 @@ def build_parser() -> ArgParser:
     p("concentration", op_concentration, A("spell", nargs="+"))
     p("effect", op_effect, A("action", choices=["add", "end"]), A("name", nargs="+"),
       A("--for", dest="for_"), A("--until"), A("--indefinite", action="store_true"),
-      A("--concentration", action="store_true"), A("--temp-hp", dest="temp_hp"), A("--note", nargs="+"))
+      A("--concentration", action="store_true"), A("--temp-hp", dest="temp_hp"),
+      A("--swap", action="store_true"), A("--note", nargs="+"))
     p("inspiration", op_inspiration, A("state", choices=["on", "off"]), who=False)
     p("time", op_time, A("first"), A("rest", nargs="*"), who=False)
     p("combat", op_combat, A("action", choices=["start", "end", "next", "round", "order"]),

@@ -33,6 +33,7 @@ Full op list: `python3 scripts/state_tool.py --help`.
 | poisoned / prone | `condition add poisoned`, `condition remove prone` |
 | cast a spell with a duration | `effect add Bless --for 1m --concentration`, `effect add Mage Armor --for 8h`, `effect add Alarm --indefinite` |
 | effect that grants temp HP | `effect add False Life --for 1h --temp-hp 7` (expiry removes what is left) |
+| new temp HP is lower, player wants it anyway | `temp 4 --swap` (or `effect add ... --temp-hp 4 --swap`); without it the higher pool stays |
 | failed concentration save | `concentration clear` (ends the linked effect too) |
 | dispelled / dismissed | `effect end Bless` |
 | time passes | `time +1h30m` (ISO clock; expires effects and what they hold) |
