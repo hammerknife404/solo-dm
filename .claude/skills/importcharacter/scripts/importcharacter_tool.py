@@ -40,7 +40,7 @@ REPLACE_FROM_SHEET = (
     "initiative", "speed", "ac", "size", "senses", "languages", "resistances", "immunities",
     "vulnerabilities", "sheet_source", "species", "background", "backstory_notes",
 )
-MERGE_KEYS = ("level", "hp_max", "hit_dice", "spell_slots", "class_resources",
+MERGE_KEYS = ("level", "hp_max", "hit_dice", "classes", "spell_slots", "class_resources",
               "inventory_additions", "remove_spell_slots", "xp_current", "xp_next", "ladder_add")
 PRESERVED = (
     "conditions", "exhaustion", "death_saves", "concentration", "temp_hp", "inspiration",
@@ -133,6 +133,13 @@ def cmd_new(args) -> int:
     hd = char.get("hit_dice") or {}
     hd.setdefault("current", hd.get("max"))
     char["hit_dice"] = hd
+    if "classes" in char:
+        if core.hd_pools(hd):
+            for pool in hd["pools"].values():
+                if isinstance(pool, dict):
+                    pool.setdefault("current", pool.get("max"))
+        else:
+            core.rebuild_hit_dice(char, notes)  # per-die pools when the classes' dice differ
     normalize_pools(char, notes)
     sheet = char.setdefault("sheet_source", {})
     if isinstance(sheet, dict):
@@ -234,9 +241,16 @@ def apply_merge(ledger: dict, patch: dict) -> list[str]:
     if new_level < old_level:
         raise conflict(f"level {new_level} is below the ledger's {old_level}; a level loss is a "
                        "Class 2 /sudo-level decision, not an import")
+    multi = "classes" in patch or "classes" in char
+    if multi and "hit_dice" in patch:
+        raise conflict("hit_dice is derived from classes in a multiclass record; pass classes "
+                       "(per-class level and hit_die) instead")
     if new_level > old_level:
         notes.append(f"level: {old_level} -> {new_level} ({level_trigger(char, old_level, new_level, patch)})")
-        if "hit_dice" not in patch:
+        if multi and "classes" not in patch:
+            raise conflict("multiclass record: a level increase must carry classes "
+                           "(the sheet's per-class levels) so the new Hit Die lands on the right die")
+        if not multi and "hit_dice" not in patch:
             patch = dict(patch, hit_dice={"max": new_level})
 
     old_max, old_cur = char["hp_max"], char["hp_current"]
@@ -246,6 +260,12 @@ def apply_merge(ledger: dict, patch: dict) -> list[str]:
         notes.append(f"hp: {old_cur}/{old_max} -> {new_cur}/{patch['hp_max']} ({why})")
     elif new_level > old_level:
         raise conflict("a level increase must carry the sheet's hp_max")
+    if "classes" in patch:
+        old_classes = char.get("classes")
+        char["classes"] = copy.deepcopy(patch["classes"])
+        if old_classes != char["classes"]:
+            notes.append(f"classes: {json.dumps(old_classes)} -> {json.dumps(char['classes'])}")
+        core.rebuild_hit_dice(char, notes)
     if "hit_dice" in patch:
         hdp = patch["hit_dice"] or {}
         merged, note = core.merge_pool(char.get("hit_dice"), hdp.get("max", char["hit_dice"]["max"]), "hit_dice")

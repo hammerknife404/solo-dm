@@ -31,6 +31,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).parent))
 from validate_ledger import validate as _sanity_validate  # noqa: E402
 from validate_ledger import proficiency_for_level  # noqa: E402,F401  (re-export)
+from validate_ledger import HIT_DIE_RE, hit_die_targets  # noqa: E402,F401  (re-export)
 
 # ---------------------------------------------------------------------------
 # exit codes (one table for every tool)
@@ -148,6 +149,9 @@ def write_atomic(ledger: dict, out: str | Path) -> list[str]:
     """Hash, validate, temp-write, reparse, atomic rename. Returns errors;
     an empty list means the file was written."""
     out = Path(out)
+    for key in ("character", "sidekick"):
+        if isinstance(ledger.get(key), dict):
+            sync_hit_dice(ledger[key])
     ledger.setdefault("save_metadata", {})["content_hash"] = compute_content_hash(ledger)
     errors = validate_full(ledger)
     if errors:
@@ -353,6 +357,90 @@ def merge_pools(actor: dict, field: str, specs: dict, notes: list[str]) -> None:
                                 "tag; state it ('short rest', 'long rest', 'dawn', ...)")
         pools[key] = merged
         notes.append(note)
+
+
+# ---------------------------------------------------------------------------
+# hit dice: one {current, max, die}, or per-die pools for a mixed-die multiclass
+# ---------------------------------------------------------------------------
+
+def die_faces(die: Any) -> int | None:
+    d = str(die or "").strip().lower()
+    return int(d[1:]) if HIT_DIE_RE.fullmatch(d) else None
+
+
+def hd_pools(hd: Any) -> dict | None:
+    """The per-die pools, or None for the single-die form."""
+    pools = hd.get("pools") if isinstance(hd, dict) else None
+    return pools if isinstance(pools, dict) and pools else None
+
+
+def sync_hit_dice(creature: dict) -> None:
+    """hit_dice.current/max are derived when pools exist. Called by write_atomic,
+    so every tool that touches a pool writes consistent totals."""
+    hd = creature.get("hit_dice")
+    pools = hd_pools(hd)
+    if pools is None:
+        return
+    hd["current"] = sum(p.get("current", 0) for p in pools.values() if isinstance(p, dict))
+    hd["max"] = sum(p.get("max", 0) for p in pools.values() if isinstance(p, dict))
+
+
+def hd_spent_by_die(hd: Any) -> dict[str, float]:
+    if not isinstance(hd, dict):
+        return {}
+    pools = hd_pools(hd)
+    if pools is not None:
+        return {d: max(0, p.get("max", 0) - p.get("current", 0)) for d, p in pools.items()}
+    die = str(hd.get("die", "")).strip().lower()
+    return {die: max(0, hd.get("max", 0) - hd.get("current", 0))} if die else {}
+
+
+def rebuild_hit_dice(creature: dict, notes: list[str]) -> None:
+    """Re-derive hit_dice from creature['classes'] (no-op without classes).
+    Spent dice carry over per die; dice of a newly added die type start full.
+    One distinct die -> {current, max, die}; several -> pools."""
+    targets = hit_die_targets(creature.get("classes"))
+    if targets is None:
+        if "classes" in creature:
+            raise ToolError(E_TYPE, "character.classes must be a nonempty list of "
+                            "{class, level >= 1, hit_die d6|d8|d10|d12}")
+        return
+    old = creature.get("hit_dice") if isinstance(creature.get("hit_dice"), dict) else {}
+    spent = hd_spent_by_die(old)
+    extra = {k: v for k, v in old.items() if k not in ("current", "max", "die", "pools")}
+    for die, n in spent.items():
+        if n and die not in targets:
+            notes.append(f"hit_dice: {n} spent {die} dropped (no class uses {die} now)")
+    if len(targets) == 1:
+        die, total = next(iter(targets.items()))
+        cur = max(0, total - min(spent.get(die, 0), total))
+        creature["hit_dice"] = dict(extra, current=cur, max=total, die=die)
+        notes.append(f"hit_dice: {cur}/{total} {die}")
+        return
+    pools = {}
+    for die in sorted(targets, key=lambda d: -(die_faces(d) or 0)):
+        total = targets[die]
+        pools[die] = {"current": max(0, total - min(spent.get(die, 0), total)), "max": total}
+    creature["hit_dice"] = dict(extra, pools=pools)
+    sync_hit_dice(creature)
+    notes.append("hit_dice: " + ", ".join(f"{p['current']}/{p['max']} {d}" for d, p in pools.items())
+                 + " (spent dice preserved per die)")
+
+
+def classes_from_single(creature: dict) -> list[dict]:
+    """Seed character.classes from a single-class record (class, subclass,
+    level, hit_dice.die) the first time a second class is taken."""
+    die = str((creature.get("hit_dice") or {}).get("die", "")).strip().lower()
+    if not HIT_DIE_RE.fullmatch(die):
+        raise ToolError(E_TYPE, f"hit_dice.die {die!r} is not a die; cannot seed classes. "
+                        "Pass the full classes list instead")
+    entry = {"class": str(creature.get("class") or "").strip(), "level": creature.get("level"),
+             "hit_die": die}
+    if not entry["class"]:
+        raise ToolError(E_TYPE, "character.class is empty; cannot seed classes")
+    if creature.get("subclass"):
+        entry["subclass"] = creature["subclass"]
+    return [entry]
 
 
 # ---------------------------------------------------------------------------

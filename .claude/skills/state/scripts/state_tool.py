@@ -596,9 +596,15 @@ def creature_block(c: dict, label: str) -> list[str]:
             pools.append(f"{'Slot ' + k if field == 'spell_slots' else k} {v.get('current')}/{v.get('max')}")
     hd = c.get("hit_dice") or {}
     ds = c.get("death_saves") or {}
-    lines = [f"{label}: {c.get('name')} (Lvl {c.get('level')} {c.get('class') or ''}) "
+    pools_hd = core.hd_pools(hd)
+    hd_text = (" + ".join(f"{p.get('current')}/{p.get('max')}{d}" for d, p in pools_hd.items())
+               if pools_hd else f"{hd.get('current', '-')}/{hd.get('max', '-')}")
+    classes = c.get("classes")
+    cls_text = (" / ".join(f"{e.get('class')} {e.get('level')}" for e in classes if isinstance(e, dict))
+                if isinstance(classes, list) and len(classes) > 1 else (c.get("class") or ""))
+    lines = [f"{label}: {c.get('name')} (Lvl {c.get('level')} {cls_text}) "
              f"HP {c.get('hp_current')}/{c.get('hp_max')}" + (f" +{c['temp_hp']} temp" if c.get("temp_hp") else "")
-             + f" | AC {c.get('ac')} | HD {hd.get('current', '-')}/{hd.get('max', '-')}"
+             + f" | AC {c.get('ac')} | HD {hd_text}"
              + f" | Exhaustion {c.get('exhaustion', 0)}"]
     lines.append(f"  Conditions: {', '.join(c.get('conditions') or []) or 'none'}"
                  + (f" | Death saves {ds.get('successes', 0)}S/{ds.get('failures', 0)}F" if c.get("hp_current") == 0 else "")

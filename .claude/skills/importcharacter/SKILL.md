@@ -64,6 +64,10 @@ come through here; in-engine level-ups go to /levelup.
     "inventory_additions": [{"id": "cloak-elvenkind", "item": "Cloak of Elvenkind", "qty": 1}],
     "ladder_add": [{"level": 7, "trigger": "<beat>"}]}
    ```
+
+   Multiclass record (`classes` present, or the sheet now has 2+ classes):
+   send `classes` with the sheet's per-class levels instead of `hit_dice`; a
+   level increase without `classes` is refused, `hit_dice` is refused.
 3. Run (on the live file if a session is open):
 
    ```bash

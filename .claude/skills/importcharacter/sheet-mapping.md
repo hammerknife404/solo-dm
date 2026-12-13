@@ -18,8 +18,10 @@ meaningful unmapped non-empty fields instead of dropping them.
 - `hp_max`, AC, attacks (to-hit, damage, properties, range), resistances,
   immunities, vulnerabilities.
 - Features, feats, spellcasting (ability, save DC, attack bonus), known and
-  prepared spells, slot maxima, Hit Dice (`max` = level, `die`), class
-  resources with `max` **and** `recharge`.
+  prepared spells, slot maxima, class resources with `max` **and** `recharge`.
+- Hit Dice: `{"max": level, "die": "d10"}`. Multiclass: also `classes`
+  (`[{class, subclass, level, hit_die}]`, first class taken first; `class` =
+  that class) and `hit_dice: {"max": level}` -- the tool builds per-die pools.
 - Equipment: stable `id`, `item`, `qty`, weight, equipped, attuned,
   consumable, quest item; currency; carrying capacity.
 - Provenance:

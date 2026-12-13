@@ -53,7 +53,12 @@ PROCEDURE_PATHS = {
     r"^(character|sidekick)\.level$":
         "leveling is a procedure. Run /levelup (levelup_tool.py --actor character|sidekick); "
         "it verifies the trigger, applies HP, PB, hit dice and features together.",
+    r"^character\.classes(\[[^\]]*\])?(\.(level|hit_die))?$":
+        "class levels and Hit Dice move together. A new level: /levelup with patch.class_taken. "
+        "Fixing the class split: importcharacter merge with patch.classes (re-derives hit_dice, "
+        "keeping spent dice). Subclass or class-name fixes on one entry are writable.",
 }
+DERIVED_HD = re.compile(r"^character\.hit_dice\.(current|max)$")
 
 SHORTHAND = [(re.compile(r"^(advancement|rest_state)(?=[.\[]|$)"), r"character.\1")]
 
@@ -260,10 +265,14 @@ CLASS1_RULES = [
 ]
 
 
-def procedure_block(path: str) -> str | None:
+def procedure_block(path: str, ledger: dict | None = None) -> str | None:
     for pattern, message in PROCEDURE_PATHS.items():
         if re.search(pattern, path):
             return message
+    if ledger is not None and DERIVED_HD.match(path) and core.hd_pools(
+            (ledger.get("character") or {}).get("hit_dice")):
+        return ("a derived total (sum of the per-die pools); edit "
+                "character.hit_dice.pools.<die>.current instead")
     return None
 
 
@@ -477,7 +486,7 @@ def cmd_mutate(args, ledger: dict, live: Path, *, correction: bool) -> int:
     notes += cls_notes
     cascade = cascade_hints(ledger, path) if tier >= 2 else []
     title = "STATE CORRECTION" if correction else "SUDO OVERRIDE"
-    blocked = procedure_block(path)
+    blocked = procedure_block(path, ledger)
     if blocked:
         print(receipt(title, tier, path, "<unread>", value if value is not _UNSET else None, blocked,
                       cascade, "REFUSED - procedure-owned path"), file=sys.stderr)
@@ -569,8 +578,8 @@ def cmd_revert(args, ledger: dict, live: Path) -> int:
     last = applied[-1]
     path = last["path"]
     tier, reason, _ = classify(ledger, path)
-    if procedure_block(path):
-        raise core.ToolError(E_REFUSED, f"refusing: {path} is procedure-owned ({procedure_block(path)})")
+    if procedure_block(path, ledger):
+        raise core.ToolError(E_REFUSED, f"refusing: {path} is procedure-owned ({procedure_block(path, ledger)})")
     if tier == 3:
         raise core.ToolError(E_REFUSED, f"refusing: {path} is Class 3 ({reason})")
     if re.fullmatch(rf"({_AO})", path):
@@ -614,8 +623,8 @@ def cmd_classify(args, ledger: dict) -> int:
     print(f"class:  {tier} ({CLASS_NAMES[tier]})\npath:   {path}\nreason: {reason}")
     for n in ([note] if note else []) + notes:
         print(f"note:   {n}")
-    if procedure_block(path):
-        print(f"blocked: {procedure_block(path)}")
+    if procedure_block(path, ledger):
+        print(f"blocked: {procedure_block(path, ledger)}")
     if tier >= 2:
         for hint in cascade_hints(ledger, path):
             print(f"cascade: {hint}")
@@ -638,8 +647,8 @@ def cmd_explain(args, ledger: dict) -> int:
         print(f"desired: {_render(new)}")
     for n in notes:
         print(f"note:    {n}")
-    if procedure_block(path):
-        print(f"\nProcedure-owned: {procedure_block(path)}")
+    if procedure_block(path, ledger):
+        print(f"\nProcedure-owned: {procedure_block(path, ledger)}")
         return tier
     if tier < 3:
         gate = "confirm, then --yes (Class 2)" if tier == 2 else "no confirmation needed"

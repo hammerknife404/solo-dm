@@ -849,10 +849,22 @@
         },
         "hit_dice": {
           "type": "object",
+          "description": "Total Hit Dice. Single die: {current, max, die}. Mixed-die multiclass: {current, max, pools: {dN: {current, max}}} with current/max derived as the pool sums (tools keep them in step); requires character.classes.",
           "required": [
             "current",
-            "max",
-            "die"
+            "max"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "die"
+              ]
+            },
+            {
+              "required": [
+                "pools"
+              ]
+            }
           ],
           "properties": {
             "current": {
@@ -865,6 +877,31 @@
             },
             "die": {
               "type": "string"
+            },
+            "pools": {
+              "type": "object",
+              "minProperties": 2,
+              "propertyNames": {
+                "pattern": "^d(4|6|8|10|12)$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "current",
+                  "max"
+                ],
+                "properties": {
+                  "current": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
             }
           },
           "additionalProperties": true
@@ -933,6 +970,41 @@
                 "null"
               ]
             }
+          }
+        },
+        "classes": {
+          "type": "array",
+          "description": "Multiclass breakdown, one entry per class. Optional for a single class. Levels sum to character.level; hit_die per class drives hit_dice.pools and level-up HP.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "class",
+              "level",
+              "hit_die"
+            ],
+            "properties": {
+              "class": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subclass": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "hit_die": {
+                "type": "string",
+                "pattern": "^d(4|6|8|10|12)$"
+              }
+            },
+            "additionalProperties": true
           }
         }
       },

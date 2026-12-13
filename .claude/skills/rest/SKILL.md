@@ -49,11 +49,15 @@ python3 scripts/rest_tool.py apply live_<slug>.json --type short|long \
 ```
 
 - Hit-die rolls come from `roll_dice.py` first; the tool adds CON and checks
-  the die. `hit_dice_spent` / `slot_recovery` are short-rest only;
+  the die. Mixed-die multiclass (`hit_dice.pools`): every entry needs its
+  `die`, which picks the pool. `hit_dice_spent` / `slot_recovery` are short-rest only;
   `food_and_water` / `prepared_spells` long-rest only. Unknown keys → exit 12.
-- Long rest: HP to max, regain max(1, half) Hit Dice, recharge short/long
+- Long rest: HP to max, regain max(1, half of total) Hit Dice, recharge short/long
   pools, clear temp HP and death saves, exhaustion -1 with food and water,
-  concentration ends unless maintained.
+  concentration ends unless maintained. With per-die pools, when spent dice
+  exceed the regain across 2+ dice, the player picks: the plan asks, and apply
+  needs `{"hit_dice_regain": {"d10": 1, "d8": 1}}` summing to the regain
+  (exit 12 otherwise).
 - The sidekick rests automatically when present and eligible, and gets its own
   `rest_state`. `--no-sidekick` if it isn't resting with the party.
 - The clock moves to `--end-time` (ISO); an end time before now is refused.

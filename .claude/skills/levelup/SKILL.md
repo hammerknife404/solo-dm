@@ -37,7 +37,9 @@ python3 scripts/levelup_tool.py plan live_<slug>.json --to N [--actor sidekick]
 
 Ask only what applies at N (player authority, never pick for them): subclass,
 ASI or feat (4/8/12/16/19, Fighter 6/14, Rogue 10), fighting style, expertise,
-spells.
+spells. Multiclassed or multiclassing: which class takes the level; feature
+levels then follow that CLASS's level. A new class needs its prerequisites
+(2014: 13+ in the primary abilities of current and new class) -- DM check.
 
 ## 3. Patch from the rules source, not memory
 
@@ -64,7 +66,15 @@ character `saving_throws`, `skills`; for a sidekick at 5/9/13/17 also
   first, pass `hp_gain_roll`; final. Minimum 1 per level. Damage taken carries
   across the new maximum; 0 HP stays 0. A same-patch CON increase applies to
   this level and retroactively to earlier ones.
-- `hit_dice.max` must be N. PB must match N. New pools need a recharge tag.
+- Total Hit Dice become N. PB must match N (total level). New pools need a
+  recharge tag.
+- Multiclass: `"class_taken": "Rogue"` (required once `classes` has 2+
+  entries) and, for a class not yet held, `"hit_die": "d8"`. The tool seeds
+  `classes` from the single-class record, adds the level to that class,
+  re-derives Hit Dice (spent kept per die; new die starts full), uses that
+  class's die for HP, and puts `subclass` on that class. `hit_dice` in the
+  patch is refused once `classes` exists. Spell slots for a multiclass caster
+  come from the multiclass spellcaster table -- still a patch value.
 - xp mode: `xp_next` for level N+1 is required. Milestone: rungs N+1 and N+2
   must be committed after this level (`ladder_add` any missing).
 - Rejected: campaign state (inventory, coin, conditions, hp_current, ...),

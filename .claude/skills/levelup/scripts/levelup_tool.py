@@ -17,10 +17,18 @@ Triggers
              never ahead of the character).
 
 Invariants enforced on apply
-  proficiency_bonus == 2 + (N-1)//4      hit_dice.max == N (single class)
+  proficiency_bonus == 2 + (N-1)//4      total hit_dice.max == N
   HP gain >= 1 per level                 new pools must carry a recharge tag
   xp mode: patch.xp_next > old xp_next   milestone: rungs N+1, N+2 committed
   unknown patch keys rejected            campaign-state keys rejected
+
+Multiclass (character only)
+  patch.class_taken names the class that gains this level; required once
+  character.classes has 2+ entries. A class not yet held also needs
+  patch.hit_die (d6|d8|d10|d12) and starts at level 1. Hit dice are then
+  re-derived from classes (spent dice kept per die; mixed dice -> per-die
+  pools), the HP gain uses that class's die, and patch.subclass lands on that
+  class. patch.hit_dice is refused once classes exist (it is derived).
 
 Exit codes: 0 ok, 4 trigger not fired, 10 usage, 12 patch conflict, 13 validation.
 """
@@ -36,7 +44,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import ledger_core as core  # noqa: E402
 
-DIE_FACES = {"d4": 4, "d6": 6, "d8": 8, "d10": 10, "d12": 12}
 PB_LEVELS = (5, 9, 13, 17)
 REPLACE_KEYS = (
     "proficiency_bonus", "subclass", "ac", "initiative", "speed", "saving_throws", "skills",
@@ -45,7 +52,7 @@ REPLACE_KEYS = (
     "passive_investigation", "passive_insight", "resistances", "immunities", "vulnerabilities",
 )
 SPECIAL_KEYS = ("hp_max", "hp_gain_roll", "hit_dice", "spell_slots", "class_resources",
-                "xp_next", "ladder_add")
+                "xp_next", "ladder_add", "class_taken", "hit_die")
 CAMPAIGN_STATE = ("inventory", "currency", "conditions", "exhaustion", "death_saves",
                   "temp_hp", "concentration", "hp_current", "level", "rest_state")
 MANDATORY = {"character": ("proficiency_bonus", "features", "saving_throws", "skills"),
@@ -108,7 +115,7 @@ def check_trigger(ledger: dict, to: int, actor: str) -> tuple[bool, str]:
 # ---------------------------------------------------------------------------
 
 def hp_gain(method: str | None, die: str, con_mod: int, patch: dict) -> tuple[int, str]:
-    faces = DIE_FACES.get(str(die).lower())
+    faces = core.die_faces(die)
     if faces is None:
         raise conflict(f"unrecognized hit die {die!r}")
     if method == "fixed":
@@ -151,21 +158,79 @@ def check_patch(patch: dict, actor: str, to: int, creature: dict) -> None:
         raise conflict(f"proficiency_bonus {patch['proficiency_bonus']} is wrong for level {to} (expected {pb})")
     hd = patch.get("hit_dice")
     if hd is not None and (not isinstance(hd, dict) or hd.get("max", to) != to):
-        raise conflict(f"hit_dice.max must be {to} (one die per level, single class); "
-                       "multiclassing is out of scope -- re-import the sheet")
+        raise conflict(f"hit_dice.max must be {to} (total Hit Dice == total level)")
+    if actor == "sidekick" and ("class_taken" in patch or "hit_die" in patch):
+        raise conflict("class_taken / hit_die are for a multiclassing character; sidekicks keep one class")
+    if hd is not None and ("classes" in creature or "class_taken" in patch):
+        raise conflict("hit_dice is derived from character.classes in a multiclass record; "
+                       "pass class_taken (+ hit_die for a new class) instead")
     if actor == "sidekick" and "con" not in (patch.get("abilities") or creature.get("abilities") or {}):
         raise conflict("sidekick has no abilities.con; add its ability scores (patch.abilities) so the "
                        "HP gain is computed, not guessed")
 
 
+def take_class_level(creature: dict, patch: dict, to: int, notes: list[str]) -> dict | None:
+    """Advance one entry of character.classes. Returns that entry, or None on
+    the plain single-class path (no classes list, no multiclass)."""
+    taken = patch.get("class_taken")
+    classes = creature.get("classes")
+    if taken is not None and (not isinstance(taken, str) or not taken.strip()):
+        raise conflict("class_taken must be a class name")
+    if "hit_die" in patch and taken is None:
+        raise conflict("hit_die goes with class_taken (the new class's die)")
+    if classes is None:
+        if taken is None or taken.strip().casefold() == str(creature.get("class", "")).strip().casefold():
+            return None
+        classes = core.classes_from_single(creature)
+        notes.append(f"classes: seeded from single class {classes[0]['class']} {classes[0]['level']}")
+    if not isinstance(classes, list) or not all(isinstance(c, dict) for c in classes):
+        raise conflict("character.classes is malformed; fix it with /sudo or re-import")
+    held = sum(c.get("level", 0) for c in classes)
+    if held != to - 1:
+        raise conflict(f"classes sum to {held} but character.level is {to - 1}; fix classes first")
+    if taken is None:
+        if len(classes) > 1:
+            raise conflict("multiclassed: pass class_taken (one of "
+                           + ", ".join(c.get("class", "?") for c in classes) + ")")
+        taken = classes[0].get("class", "")
+    match = [c for c in classes if str(c.get("class", "")).strip().casefold() == taken.strip().casefold()]
+    die = patch.get("hit_die")
+    if match:
+        entry = match[0]
+        if die is not None and str(die).lower() != entry.get("hit_die"):
+            raise conflict(f"hit_die {die!r}: {entry['class']} already uses {entry.get('hit_die')}")
+        entry["level"] = entry.get("level", 0) + 1
+        notes.append(f"classes: {entry['class']} {entry['level'] - 1} -> {entry['level']}")
+    else:
+        if not isinstance(die, str) or core.die_faces(die) is None:
+            raise conflict(f"{taken} is a new class: pass hit_die (d6, d8, d10 or d12)")
+        entry = {"class": taken.strip(), "level": 1, "hit_die": die.lower()}
+        classes.append(entry)
+        notes.append(f"classes: + {entry['class']} 1 ({entry['hit_die']}); multiclass "
+                     "prerequisites are the DM's check (2014: 13+ in each class's primary ability)")
+    if "subclass" in patch:
+        entry["subclass"] = patch["subclass"]
+    creature["classes"] = classes
+    return entry
+
+
 def apply_levelup(ledger: dict, to: int, patch: dict, actor: str) -> list[str]:
     creature = ledger[actor]
     check_patch(patch, actor, to, creature)
+    patch = dict(patch)
+    taken: dict | None = None
+    class_notes: list[str] = []
+    if actor == "character":
+        taken = take_class_level(creature, patch, to, class_notes)
+        if taken is not None and "subclass" in patch:
+            if taken is not creature["classes"][0]:
+                patch.pop("subclass")  # a secondary class's subclass lives on its classes entry
     char_adv = (ledger["character"].get("advancement") or {})
     adv = creature.setdefault("advancement", {}) if actor == "character" else creature.get("advancement")
     notes: list[str] = []
     old_level = creature.get("level")
 
+    notes += class_notes
     old_con = core.ability_mod((creature.get("abilities") or {}).get("con", 10))
     for key in REPLACE_KEYS:
         if key in patch and creature.get(key) != patch[key]:
@@ -187,7 +252,8 @@ def apply_levelup(ledger: dict, to: int, patch: dict, actor: str) -> list[str]:
             notes.append(f"hp_max: retroactive CON {old_con:+d} -> {new_con:+d} x {old_level} levels: "
                          f"{old_max} -> {retro}")
             old_max = retro
-        die = (patch.get("hit_dice") or {}).get("die") or (creature.get("hit_dice") or {}).get("die")
+        die = (taken or {}).get("hit_die") or (patch.get("hit_dice") or {}).get("die") \
+            or (creature.get("hit_dice") or {}).get("die")
         gain, how = hp_gain(char_adv.get("hp_method"), die, new_con, patch)
         new_max = old_max + gain
         notes.append(f"hp_max: {old_max} -> {new_max} (+{gain}; {how})")
@@ -195,7 +261,9 @@ def apply_levelup(ledger: dict, to: int, patch: dict, actor: str) -> list[str]:
     creature["hp_max"], creature["hp_current"] = new_max, new_cur
     notes.append(f"hp_current: {orig_cur} -> {new_cur} ({why})")
 
-    if isinstance(creature.get("hit_dice"), dict) or "hit_dice" in patch:
+    if taken is not None:
+        core.rebuild_hit_dice(creature, notes)
+    elif isinstance(creature.get("hit_dice"), dict) or "hit_dice" in patch:
         merged, note = core.merge_pool(creature.get("hit_dice"), to, "hit_dice")
         merged["die"] = (patch.get("hit_dice") or {}).get("die") or (creature.get("hit_dice") or {}).get("die")
         creature["hit_dice"] = merged
@@ -278,15 +346,27 @@ def main() -> int:
               "4/8/12/16/19 (+Fighter 6/14, Rogue 10); fighting style; expertise; spells.")
         source = "the approved sidekick source" if args.actor == "sidekick" else "the SRD class table"
         print(f"Recompute from {source} and put in the patch: " + ", ".join(MANDATORY[args.actor])
-              + ", hit_dice, spell_slots, class_resources (new pools need a recharge tag)"
+              + ", spell_slots, class_resources (new pools need a recharge tag)"
               + (", attacks" if args.actor == "sidekick" else ""))
         if adv.get("mode") == "xp" and args.actor == "character":
             print(f"xp mode: patch.xp_next = XP threshold for level {args.to + 1} (required)")
         if adv.get("mode") == "milestone" and args.actor == "character" and args.to < 20:
             print(f"milestone: rungs {args.to + 1}..{min(args.to + 2, 20)} must be committed after this level "
                   "(patch.ladder_add for any missing)")
+        if args.actor == "character":
+            classes = creature.get("classes")
+            if classes:
+                print("classes: " + ", ".join(f"{c.get('class')} {c.get('level')} ({c.get('hit_die')})"
+                                               for c in classes))
+            if classes and len(classes) > 1:
+                print("Which class takes this level? patch.class_taken (required: multiclassed); a class "
+                      "not yet held also needs patch.hit_die. Feature levels (ASI, subclass, Extra "
+                      "Attack) follow CLASS level, not total level.")
+            else:
+                print("Same class: nothing extra. Multiclassing into a new class: patch.class_taken + "
+                      "patch.hit_die (prerequisites: 13+ in the primary abilities of old and new class).")
         if adv.get("hp_method") == "rolled":
-            die = (creature.get("hit_dice") or {}).get("die", "<die>")
+            die = (creature.get("hit_dice") or {}).get("die") or "<the taken class's hit die>"
             print(f"rolled HP: run roll_dice.py \"1{die}\" first; pass it as patch.hp_gain_roll (final)")
         return core.E_OK if fired else core.E_TRIGGER
 

@@ -381,6 +381,145 @@ def test_import_merge(camp, tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# multiclass hit dice
+# ---------------------------------------------------------------------------
+
+def test_validator_multiclass_hit_dice():
+    base = load(ROOT / "engine" / "references" / "example-ledger.json")  # Ranger 4, d10
+    led = json.loads(json.dumps(base))
+    led["character"]["classes"] = [{"class": "Ranger", "level": 3, "hit_die": "d10"},
+                                   {"class": "Rogue", "level": 1, "hit_die": "d8"}]
+    assert "need one pool per die" in "\n".join(validate(led))
+    led["character"]["hit_dice"] = {"current": 3, "max": 4,
+                                    "pools": {"d10": {"current": 2, "max": 3}, "d8": {"current": 1, "max": 1}}}
+    assert core.validate_full(led) == []
+    bad = json.loads(json.dumps(led))
+    bad["character"]["hit_dice"]["pools"] = {"d10": {"current": 2, "max": 2}, "d8": {"current": 2, "max": 2}}
+    bad["character"]["hit_dice"]["current"] = 4
+    errors = "\n".join(validate(bad))
+    assert "pools.d10.max: 2 but classes give 3" in errors and "pools.d8.max: 2 but classes give 1" in errors
+    bad = json.loads(json.dumps(led))
+    bad["character"]["hit_dice"]["current"] = 4
+    assert "not the sum of the pools" in "\n".join(validate(bad))
+    bad = json.loads(json.dumps(led))
+    bad["character"]["classes"][1]["level"] = 2
+    assert "class levels sum to 5" in "\n".join(validate(bad))
+    bad = json.loads(json.dumps(led))
+    del bad["character"]["classes"]
+    assert "need character.classes" in "\n".join(validate(bad))
+    # same die across classes keeps the single form
+    same = json.loads(json.dumps(base))
+    same["character"]["classes"] = [{"class": "Ranger", "level": 2, "hit_die": "d10"},
+                                    {"class": "Fighter", "level": 2, "hit_die": "d10"}]
+    assert core.validate_full(same) == []
+    same["character"]["classes"][1]["hit_die"] = "d12"
+    assert "need one pool per die" in "\n".join(validate(same))
+
+
+RANGER_ROGUE_5 = {
+    "proficiency_bonus": 3,
+    "features": ["Favored Enemy", "Natural Explorer", "Fighting Style: Archery",
+                 "Hunter's Prey: Colossus Slayer", "Expertise", "Sneak Attack", "Thieves' Cant"],
+    "saving_throws": {"str": 4, "dex": 6, "con": 2, "int": 0, "wis": 3, "cha": -1},
+    "skills": {"perception": 5, "stealth": 9, "survival": 5},
+    "ladder_add": [{"level": 7, "trigger": "The toll-keeper's rival is exposed"}],
+}
+
+
+def test_multiclass_levelup_rest_and_guards(camp, tmp_path):
+    save, live = camp
+    patch = tmp_path / "p.json"
+    state(live, "damage 20")
+    patch.write_text(json.dumps({"hit_dice_spent": [{"die": "d10", "roll": 5}, {"die": "d10", "roll": 4}]}))
+    rest(live, "short", "1492-03-01T09:00", "--patch", patch)
+    assert load(live)["character"]["hp_current"] == 14 + 13
+    state(live, "milestone 5")
+    lvl = tmp_path / "l5.json"
+    lvl.write_text(json.dumps(dict(RANGER_ROGUE_5, hit_die="d8")))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", lvl, ok=12)  # no class_taken
+    lvl.write_text(json.dumps(dict(RANGER_ROGUE_5, class_taken="Rogue")))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", lvl, ok=12)  # new class, no die
+    lvl.write_text(json.dumps(dict(RANGER_ROGUE_5, class_taken="Rogue", hit_die="d8")))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", lvl)
+    c = load(live)["character"]
+    assert c["classes"] == [{"class": "Ranger", "level": 4, "hit_die": "d10", "subclass": "Hunter"},
+                            {"class": "Rogue", "level": 1, "hit_die": "d8"}]
+    assert c["hit_dice"] == {"current": 3, "max": 5,
+                             "pools": {"d10": {"current": 2, "max": 4}, "d8": {"current": 1, "max": 1}}}
+    assert c["hp_max"] == 34 + 7 and c["hp_current"] == 41 - 7  # fixed d8: 5 + 2 CON
+    shown = state(live, "show").stdout
+    assert "Ranger 4 / Rogue 1" in shown and "HD 2/4d10 + 1/1d8" in shown
+
+    # derived totals and the class split are not sudo-writable
+    sudo("set", live, "character.hit_dice.current", "--value", "5", ok=14)
+    sudo("set", live, "character.classes[1].level", "--value", "2", "--yes", ok=14)
+
+    # short rest: each die names its pool
+    patch.write_text(json.dumps({"hit_dice_spent": [{"roll": 4}]}))
+    rest(live, "short", "1492-03-01T10:00", "--patch", patch, ok=12)
+    patch.write_text(json.dumps({"hit_dice_spent": [{"die": "d8", "roll": 9}]}))
+    rest(live, "short", "1492-03-01T10:00", "--patch", patch, ok=12)
+    patch.write_text(json.dumps({"hit_dice_spent": [{"die": "d8", "roll": 6}]}))
+    rest(live, "short", "1492-03-01T10:00", "--patch", patch)
+    assert load(live)["character"]["hit_dice"]["pools"]["d8"]["current"] == 0
+
+    # long rest: 3 spent across two dice, regain 2 -> the player picks
+    rest(live, "long", "1492-03-01T18:00", ok=12)
+    patch.write_text(json.dumps({"hit_dice_regain": {"d10": 1, "d8": 2}}))
+    rest(live, "long", "1492-03-01T18:00", "--patch", patch, ok=12)  # d8 has only 1 spent
+    patch.write_text(json.dumps({"hit_dice_regain": {"d10": 1, "d8": 1}}))
+    rest(live, "long", "1492-03-01T18:00", "--patch", patch)
+    hd = load(live)["character"]["hit_dice"]
+    assert hd["current"] == 4 and hd["pools"] == {"d10": {"current": 3, "max": 4}, "d8": {"current": 1, "max": 1}}
+
+    # next level: class_taken required once multiclassed; matched case-insensitively
+    state(live, "milestone 6")
+    l6 = dict(RANGER_ROGUE_5, ladder_add=[{"level": 8, "trigger": "The ford is reopened"}])
+    lvl.write_text(json.dumps(l6))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "6", "--patch", lvl, ok=12)
+    lvl.write_text(json.dumps(dict(l6, class_taken="ranger", hit_dice={"max": 6})))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "6", "--patch", lvl, ok=12)  # hit_dice derived
+    lvl.write_text(json.dumps(dict(l6, class_taken="ranger")))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "6", "--patch", lvl)
+    c = load(live)["character"]
+    assert c["classes"][0]["level"] == 5 and c["hit_dice"]["pools"]["d10"] == {"current": 4, "max": 5}
+    checkpoint(save, live)
+    assert core.validate_full(load(save)) == []
+
+
+def test_import_multiclass(tmp_path):
+    save, live = tmp_path / "ledger_mc.json", tmp_path / "live_mc.json"
+    char = load(FIX / "character.json")
+    char.update(level=5, proficiency_bonus=3, **{"class": "Fighter"}, hit_dice={"max": 5},
+                classes=[{"class": "Fighter", "level": 3, "hit_die": "d10"},
+                         {"class": "Wizard", "level": 2, "hit_die": "d6"}])
+    cfile, adv = tmp_path / "c.json", tmp_path / "adv.json"
+    cfile.write_text(json.dumps(char))
+    adv.write_text(json.dumps({"mode": "player_tracked", "hp_method": "fixed"}))
+    tool("importcharacter", "importcharacter_tool.py", "new", "--character", cfile, "--setup",
+         FIX / "setup.json", "--advancement", adv, "--slug", "mc", "--name", "MC", "--out", save)
+    assert load(save)["character"]["hit_dice"] == {
+        "current": 5, "max": 5, "pools": {"d10": {"current": 3, "max": 3}, "d6": {"current": 2, "max": 2}}}
+    tool("startsession", "startsession_tool.py", "resume", save, "--live", live)
+    state(live, "damage 10")
+    p = tmp_path / "p.json"
+    p.write_text(json.dumps({"hit_dice_spent": [{"die": "d6", "roll": 3}]}))
+    rest(live, "short", "1492-03-01T09:00", "--patch", p)
+
+    patch = tmp_path / "merge.json"
+    patch.write_text(json.dumps({"level": 6, "hp_max": 40}))
+    tool("importcharacter", "importcharacter_tool.py", "merge", live, "--patch", patch, "--out", save, ok=12)
+    patch.write_text(json.dumps({"level": 6, "hp_max": 40, "hit_dice": {"max": 6}}))
+    tool("importcharacter", "importcharacter_tool.py", "merge", live, "--patch", patch, "--out", save, ok=12)
+    patch.write_text(json.dumps({"level": 6, "hp_max": 40, "classes": [
+        {"class": "Fighter", "level": 3, "hit_die": "d10"}, {"class": "Wizard", "level": 3, "hit_die": "d6"}]}))
+    tool("importcharacter", "importcharacter_tool.py", "merge", live, "--patch", patch, "--out", save)
+    hd = load(save)["character"]["hit_dice"]
+    assert hd["pools"] == {"d10": {"current": 3, "max": 3}, "d6": {"current": 2, "max": 3}}  # spent d6 kept
+    assert (hd["current"], hd["max"]) == (5, 6)
+
+
+# ---------------------------------------------------------------------------
 # load-time: reconcile, migrate, overlay, memory record
 # ---------------------------------------------------------------------------
 

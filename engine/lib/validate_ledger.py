@@ -43,10 +43,12 @@ KNOWN_CHARACTER_KEYS = {
     "senses", "languages", "resistances", "immunities", "vulnerabilities",
     "attacks", "spellcasting", "hit_dice", "spell_slots", "prepared_spells",
     "known_spells", "class_resources", "inventory", "currency", "encumbrance",
-    "attunement", "rest_state",
+    "attunement", "rest_state", "classes",
 }
 
 OPEN_STATUSES = {"active", "interrupted", "recovery"}
+
+HIT_DIE_RE = re.compile(r"^d(4|6|8|10|12)$")
 
 
 def proficiency_for_level(level: int) -> int:
@@ -106,6 +108,119 @@ def _check_hp_and_death(creature: dict, label: str, errors: list[str]) -> None:
     exhaustion = creature.get("exhaustion")
     if isinstance(exhaustion, (int, float)) and not 0 <= exhaustion <= 6:
         errors.append(f"$.{label}.exhaustion: expected 0..6 (2014 exhaustion track)")
+
+
+def hit_die_targets(classes: Any) -> dict[str, int] | None:
+    """{die: levels} summed over character.classes, or None when the list is
+    absent or malformed (the malformed case is reported by _check_classes)."""
+    if not isinstance(classes, list) or not classes:
+        return None
+    targets: dict[str, int] = {}
+    for entry in classes:
+        if not isinstance(entry, dict):
+            return None
+        die, lvl = entry.get("hit_die"), entry.get("level")
+        if (not isinstance(die, str) or not HIT_DIE_RE.fullmatch(die)
+                or not isinstance(lvl, int) or isinstance(lvl, bool) or lvl < 1):
+            return None
+        targets[die] = targets.get(die, 0) + lvl
+    return targets
+
+
+def _check_classes(classes: Any, level: int | None, errors: list[str]) -> None:
+    path = "$.character.classes"
+    if not isinstance(classes, list) or not classes:
+        errors.append(f"{path}: expected a nonempty array of {{class, level, hit_die}}")
+        return
+    seen: set[str] = set()
+    total = 0
+    for i, entry in enumerate(classes):
+        where = f"{path}[{i}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{where}: expected object")
+            continue
+        name = entry.get("class")
+        if not isinstance(name, str) or not name.strip():
+            errors.append(f"{where}.class: expected nonempty string")
+        elif name.strip().casefold() in seen:
+            errors.append(f"{where}.class: {name!r} listed twice; one entry per class")
+        else:
+            seen.add(name.strip().casefold())
+        lvl = entry.get("level")
+        if not isinstance(lvl, int) or isinstance(lvl, bool) or not 1 <= lvl <= 20:
+            errors.append(f"{where}.level: expected integer 1..20")
+        else:
+            total += lvl
+        die = entry.get("hit_die")
+        if not isinstance(die, str) or not HIT_DIE_RE.fullmatch(die):
+            errors.append(f"{where}.hit_die: expected d6, d8, d10 or d12, got {die!r}")
+    if level is not None and total and total != level:
+        errors.append(f"{path}: class levels sum to {total}, character.level is {level}")
+
+
+def _check_hit_dice(character: dict, level: int | None, errors: list[str]) -> None:
+    """Total Hit Dice == total level. Multiclass with mixed dice keeps one pool
+    per die in hit_dice.pools; hit_dice.current/max are then derived totals."""
+    path = "$.character.hit_dice"
+    hd = character.get("hit_dice")
+    check_resource(hd, path, errors)
+    if not isinstance(hd, dict):
+        return
+    total_max = hd.get("max")
+    if level is not None and isinstance(total_max, int) and total_max != level:
+        errors.append(f"{path}.max: {total_max} does not match level {level}; "
+                      "total Hit Dice always equal total level")
+    classes = character.get("classes")
+    targets = hit_die_targets(classes) if classes is not None else None
+    pools = hd.get("pools")
+    if pools is None:
+        if targets and len(targets) > 1:
+            errors.append(f"{path}.pools: classes use {', '.join(sorted(targets, key=_faces))}; "
+                          "mixed Hit Dice need one pool per die (re-import or /levelup builds them)")
+        elif targets and str(hd.get("die", "")).lower() not in targets:
+            errors.append(f"{path}.die: {hd.get('die')!r} does not match the classes' "
+                          f"hit_die {next(iter(targets))}")
+        return
+    if not isinstance(pools, dict) or not pools:
+        errors.append(f"{path}.pools: expected a nonempty object {{die: {{current, max}}}}")
+        return
+    if "die" in hd:
+        errors.append(f"{path}.die: omit when pools are present (each pool is keyed by its die)")
+    sums = {"current": 0, "max": 0}
+    for die, pool in pools.items():
+        if not HIT_DIE_RE.fullmatch(str(die)):
+            errors.append(f"{path}.pools.{die}: key must be a die (d6, d8, d10, d12)")
+        check_resource(pool, f"{path}.pools.{die}", errors)
+        if isinstance(pool, dict):
+            for key in sums:
+                if isinstance(pool.get(key), (int, float)):
+                    sums[key] += pool[key]
+    for key, value in sums.items():
+        if hd.get(key) != value:
+            errors.append(f"{path}.{key}: {hd.get(key)!r} is not the sum of the pools ({value}); "
+                          "the total is derived -- edit hit_dice.pools.<die>")
+    if classes is None:
+        errors.append(f"{path}.pools: per-die pools need character.classes "
+                      "(class, level, hit_die per class) to check them against")
+        return
+    if targets is None:
+        return
+    if len(targets) == 1:
+        errors.append(f"{path}.pools: every class uses {next(iter(targets))}; use the single "
+                      "{current, max, die} form")
+    for die in sorted(set(targets) | set(pools), key=_faces):
+        want = targets.get(die, 0)
+        pool = pools.get(die)
+        have = pool.get("max") if isinstance(pool, dict) else 0
+        if have != want:
+            errors.append(f"{path}.pools.{die}.max: {have} but classes give {want} level(s) of {die}")
+
+
+def _faces(die: str) -> int:
+    try:
+        return int(str(die)[1:])
+    except ValueError:
+        return 0
 
 
 def validate(data: Any) -> list[str]:
@@ -307,12 +422,9 @@ def validate(data: Any) -> list[str]:
                 if isinstance(value, (int, float)) and not 1 <= value <= 30:
                     errors.append(f"$.character.abilities.{key}: expected a raw ability score "
                                   f"1..30, got {value} (this field stores scores, not modifiers)")
-        hit_dice = character.get("hit_dice")
-        check_resource(hit_dice, "$.character.hit_dice", errors)
-        if (isinstance(hit_dice, dict) and level is not None
-                and isinstance(hit_dice.get("max"), int) and hit_dice["max"] != level):
-            errors.append(f"$.character.hit_dice.max: {hit_dice['max']} does not match level "
-                          f"{level}; total Hit Dice always equal total level")
+        if "classes" in character:
+            _check_classes(character["classes"], level, errors)
+        _check_hit_dice(character, level, errors)
         for key, resource in (character.get("spell_slots") or {}).items():
             check_resource(resource, f"$.character.spell_slots.{key}", errors)
         for key, resource in (character.get("class_resources") or {}).items():

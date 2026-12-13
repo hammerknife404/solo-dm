@@ -14,7 +14,24 @@ Full shape: `ledger-schema.json`. Worked example: `example-ledger.json`
 - `abilities` are raw scores (`con: 14`), never modifiers. Saves and skills
   are stored already computed, as modifiers.
 - `proficiency_bonus` must equal `2 + (level-1)//4` (validator).
-- `hit_dice.max` must equal `level` (single class; multiclass = re-import).
+- Total `hit_dice.max` must equal `level`. Single class: `{current, max, die}`.
+- Multiclass: `classes: [{class, subclass?, level, hit_die}]`, levels summing to
+  `level`; `class` stays the primary (first) class. If every class shares one
+  die, `hit_dice` keeps the single form with that `die`. Mixed dice use
+  per-die pools, and the totals are derived (tools write them; sudo refuses
+  them):
+
+  ```json
+  "classes": [{"class": "Ranger", "subclass": "Hunter", "level": 4, "hit_die": "d10"},
+              {"class": "Rogue", "level": 1, "hit_die": "d8"}],
+  "hit_dice": {"current": 3, "max": 5,
+               "pools": {"d10": {"current": 2, "max": 4}, "d8": {"current": 1, "max": 1}}}
+  ```
+
+  Validator: each pool's `max` == levels of classes with that die; no `die`
+  beside `pools`; pools need `classes`. Change the class split only through
+  /levelup (`class_taken`) or an import merge (`classes`), which re-derive the
+  pools and keep spent dice per die.
 - `0 <= hp_current <= hp_max`, `temp_hp >= 0`, death saves 0..3, exhaustion
   0..6 -- for character and sidekick alike.
 

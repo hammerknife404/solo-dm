@@ -15,7 +15,11 @@ Recharge on a LONG rest:  pools tagged short or long; spell slots with no tag
                           listed so the DM handles it explicitly.
 
 Patch keys (all optional; anything else is rejected):
-  hit_dice_spent [{die, roll}]   short only; rolls already executed via roll_dice.py
+  hit_dice_spent [{die, roll}]   short only; rolls already executed via roll_dice.py.
+                                 `die` is required when hit_dice has per-die pools
+  hit_dice_regain {die: n}       long only; needed only when a mixed-die multiclass
+                                 has more spent dice than it regains across 2+ dice
+                                 (the player picks which; must sum to the regain)
   slot_recovery {level: n}       short only (Arcane Recovery etc.; cap is a DM lookup)
   food_and_water bool            long only (exhaustion -1)
   maintain_concentration bool
@@ -34,11 +38,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import ledger_core as core  # noqa: E402
 
-DIE_FACES = {"d4": 4, "d6": 6, "d8": 8, "d10": 10, "d12": 12}
-ACTOR_KEYS = {"hit_dice_spent", "slot_recovery", "food_and_water", "maintain_concentration"}
+ACTOR_KEYS = {"hit_dice_spent", "hit_dice_regain", "slot_recovery", "food_and_water",
+              "maintain_concentration"}
 CHAR_KEYS = ACTOR_KEYS | {"prepared_spells", "sidekick"}
 SHORT_ONLY = {"hit_dice_spent", "slot_recovery"}
-LONG_ONLY = {"food_and_water", "prepared_spells"}
+LONG_ONLY = {"food_and_water", "prepared_spells", "hit_dice_regain"}
 RAW_MIN_HOURS = {"short": 1.0, "long": 8.0}
 
 
@@ -157,31 +161,95 @@ def apply_recharge(actor: dict, label: str, rtype: str, diffs: list[str]) -> Non
 def apply_hit_dice(actor: dict, entries: list, label: str, diffs: list[str]) -> None:
     if not isinstance(entries, list):
         raise conflict(f"{label}.hit_dice_spent must be a list")
+    if not entries:
+        return
     hd = actor.get("hit_dice")
-    if entries and not isinstance(hd, dict):
+    if not isinstance(hd, dict):
         raise conflict(f"{label} has no hit_dice to spend")
-    die = str((hd or {}).get("die", "")).lower()
-    faces = DIE_FACES.get(die)
-    con_mod = core.ability_mod((actor.get("abilities") or {}).get("con", 10)) if entries else 0
-    if entries and "con" not in (actor.get("abilities") or {}):
+    pools = core.hd_pools(hd)
+    single = str(hd.get("die", "")).strip().lower()
+    con_mod = core.ability_mod((actor.get("abilities") or {}).get("con", 10))
+    if "con" not in (actor.get("abilities") or {}):
         diffs.append(f"{label}: no abilities.con on record; Constitution modifier taken as +0")
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("roll"), int) or isinstance(entry.get("roll"), bool):
             raise conflict(f"{label}.hit_dice_spent entry {entry!r}: needs an integer 'roll'")
-        if str(entry.get("die", die)).lower() != die:
-            raise conflict(f"{label}: die {entry.get('die')!r} does not match hit_dice.die {die!r}")
+        die = str(entry.get("die", "" if pools else single)).strip().lower()
+        if pools is not None:
+            if not die:
+                raise conflict(f"{label}: mixed Hit Dice ({', '.join(pools)}); each "
+                               "hit_dice_spent entry needs its 'die'")
+            if die not in pools:
+                raise conflict(f"{label}: no {die} Hit Dice (have {', '.join(pools)})")
+            pool = pools[die]
+        else:
+            if die != single:
+                raise conflict(f"{label}: die {entry.get('die')!r} does not match hit_dice.die {single!r}")
+            pool = hd
+        faces = core.die_faces(die)
         if faces is None:
-            raise conflict(f"{label}: hit_dice.die {die!r} is not a recognized die")
+            raise conflict(f"{label}: hit die {die!r} is not a recognized die")
         if not 1 <= entry["roll"] <= faces:
             raise conflict(f"{label}: roll {entry['roll']} is not a legal {die} result")
-        if hd.get("current", 0) < 1:
-            raise conflict(f"{label}: no Hit Dice remaining")
+        if pool.get("current", 0) < 1:
+            raise conflict(f"{label}: no {die} Hit Dice remaining")
         gain = max(0, entry["roll"] + con_mod)
         old = actor["hp_current"]
         actor["hp_current"] = min(actor["hp_max"], old + gain)
-        hd["current"] -= 1
-        diffs.append(f"{label}: Hit Die {entry['roll']}{con_mod:+d} = {gain}; hp {old}->"
-                     f"{actor['hp_current']}; hit_dice {hd['current'] + 1}->{hd['current']}")
+        pool["current"] -= 1
+        core.sync_hit_dice(actor)
+        diffs.append(f"{label}: Hit Die {die} {entry['roll']}{con_mod:+d} = {gain}; hp {old}->"
+                     f"{actor['hp_current']}; {die} {pool['current'] + 1}->{pool['current']}")
+
+
+def regain_hit_dice(actor: dict, choice, label: str, diffs: list[str]) -> None:
+    """Long rest: regain spent Hit Dice up to half the total (minimum 1)."""
+    hd = actor.get("hit_dice")
+    if not isinstance(hd, dict) or not isinstance(hd.get("max"), (int, float)) or hd["max"] <= 0:
+        if choice:
+            raise conflict(f"{label}.hit_dice_regain: no hit_dice on record")
+        return
+    regain = max(1, int(hd["max"]) // 2)
+    pools = core.hd_pools(hd)
+    if pools is None:
+        if choice:
+            raise conflict(f"{label}.hit_dice_regain: only for per-die pools (single die here)")
+        new = min(hd["max"], hd.get("current", 0) + regain)
+        if new != hd.get("current"):
+            diffs.append(f"{label}: hit_dice {hd.get('current')}->{new} (regain up to {regain})")
+            hd["current"] = new
+        return
+    missing = {d: p["max"] - p["current"] for d, p in pools.items() if p["max"] > p["current"]}
+    total_missing = sum(missing.values())
+    if total_missing <= regain or len(missing) == 1:
+        plan = dict(missing) if total_missing <= regain else {next(iter(missing)): regain}
+        if choice:
+            diffs.append(f"{label}: hit_dice_regain ignored -- no choice to make")
+    else:
+        if not choice:
+            want = ", ".join(f"{d} {n} spent" for d, n in missing.items())
+            raise conflict(f"{label}: regains {regain} of {total_missing} spent Hit Dice ({want}); "
+                           f"the player chooses -- pass hit_dice_regain {{die: n}} summing to {regain}")
+        if not isinstance(choice, dict):
+            raise conflict(f"{label}.hit_dice_regain must be an object {{die: n}}")
+        plan = {}
+        for die, n in choice.items():
+            die = str(die).strip().lower()
+            if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+                raise conflict(f"{label}.hit_dice_regain.{die}: expected a nonnegative integer")
+            if n > missing.get(die, 0):
+                raise conflict(f"{label}.hit_dice_regain.{die}: {n} exceeds the {missing.get(die, 0)} spent")
+            if n:
+                plan[die] = n
+        if sum(plan.values()) != regain:
+            raise conflict(f"{label}.hit_dice_regain sums to {sum(plan.values())}; must be {regain}")
+    for die, n in plan.items():
+        pool = pools[die]
+        diffs.append(f"{label}: {die} {pool['current']}->{pool['current'] + n}")
+        pool["current"] += n
+    core.sync_hit_dice(actor)
+    if plan:
+        diffs.append(f"{label}: hit_dice {hd['current']}/{hd['max']} (regain up to {regain})")
 
 
 def apply_slot_recovery(actor: dict, spec: dict, label: str, diffs: list[str]) -> None:
@@ -206,13 +274,7 @@ def apply_long(actor: dict, patch: dict, label: str, diffs: list[str]) -> None:
     if old != actor["hp_max"]:
         actor["hp_current"] = actor["hp_max"]
         diffs.append(f"{label}: hp {old}->{actor['hp_max']}")
-    hd = actor.get("hit_dice")
-    if isinstance(hd, dict) and isinstance(hd.get("max"), (int, float)) and hd["max"] > 0:
-        regain = max(1, int(hd["max"]) // 2)
-        new = min(hd["max"], hd.get("current", 0) + regain)
-        if new != hd.get("current"):
-            diffs.append(f"{label}: hit_dice {hd.get('current')}->{new} (regain up to {regain})")
-            hd["current"] = new
+    regain_hit_dice(actor, patch.get("hit_dice_regain"), label, diffs)
     if actor.get("temp_hp"):
         diffs.append(f"{label}: temp_hp {actor['temp_hp']}->0")
         actor["temp_hp"] = 0
@@ -253,6 +315,15 @@ def check_patch(patch: dict, rtype: str) -> None:
 # commands
 # ---------------------------------------------------------------------------
 
+def hd_text(actor: dict) -> str:
+    hd = actor.get("hit_dice") or {}
+    pools = core.hd_pools(hd)
+    if pools is None:
+        return f"{hd.get('current', '?')}/{hd.get('max', '?')} {hd.get('die', '?')}"
+    return (f"{hd.get('current', '?')}/{hd.get('max', '?')} ("
+            + ", ".join(f"{d} {p.get('current')}/{p.get('max')}" for d, p in pools.items()) + ")")
+
+
 def cmd_plan(args) -> int:
     ledger = core.load_ledger(args.ledger)
     print(f"=== REST PLAN ({args.type}) ===")
@@ -265,9 +336,7 @@ def cmd_plan(args) -> int:
     print("\n".join(f"  - {l}" for l in lines))
     actors = [("character", ledger["character"])] + ([("sidekick", ledger["sidekick"])] if sk_rests else [])
     for label, actor in actors:
-        hd = actor.get("hit_dice") or {}
-        print(f"\n{label}: HP {actor['hp_current']}/{actor['hp_max']}, Hit Dice "
-              f"{hd.get('current', '?')}/{hd.get('max', '?')} {hd.get('die', '?')}")
+        print(f"\n{label}: HP {actor['hp_current']}/{actor['hp_max']}, Hit Dice {hd_text(actor)}")
         will, skipped = plan_recharge(actor, label, args.type)
         print("  will recharge: " + ("; ".join(will) if will else "nothing below max"))
         for s in skipped:
@@ -286,6 +355,16 @@ def cmd_plan(args) -> int:
         print("  - Any short-rest recovery feature (slot_recovery)?")
     else:
         print("  - Food and water? (exhaustion)  - Prepared-spell changes?")
+        for label, actor in actors:
+            hd = actor.get("hit_dice") or {}
+            pools = core.hd_pools(hd)
+            if pools and isinstance(hd.get("max"), (int, float)):
+                regain = max(1, int(hd["max"]) // 2)
+                missing = {d: p["max"] - p["current"] for d, p in pools.items() if p["max"] > p["current"]}
+                if len(missing) > 1 and sum(missing.values()) > regain:
+                    print(f"  - {label}: which {regain} Hit Dice to regain? "
+                          f"(hit_dice_regain {{die: n}}; spent: "
+                          + ", ".join(f"{d} {n}" for d, n in missing.items()) + ")")
     print("World first: run the interruption check (committed threshold, real roll) BEFORE apply.")
     return core.E_OK
 
