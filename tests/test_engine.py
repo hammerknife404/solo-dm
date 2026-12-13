@@ -5,6 +5,7 @@ skills tell the model to run it.  Run:  python3 -m pytest -q tests/
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -880,9 +881,16 @@ def test_srd_files_are_attributed_and_complete():
     for f in files:
         assert "Creative Commons Attribution 4.0" in f.read_text(encoding="utf-8")[:600], f.name
     classes = (ROOT / "srd" / "01-races-and-classes.md").read_text(encoding="utf-8")
-    for cls in SRD_CLASSES:  # level-ups read these tables
+    casters = {"Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Warlock", "Wizard"}
+    for cls in SRD_CLASSES:  # level-ups read these tables: one table, a Level column, 20 rows
         start = classes.index(f"\n# {cls}\n")
-        assert "| Level" in classes[start:start + 20000] or "| 1st" in classes[start:start + 20000], cls
+        header = re.search(r"^\| Level \| Proficiency Bonus \|.*$", classes[start:], re.M)
+        assert header, cls
+        if cls in casters:  # slots must sit on the same row as the level
+            assert "Spell Slots" in header.group(0), cls
+        rows = classes[start + header.end():].lstrip("\n").split("\n")[1:21]
+        assert [r.split("|")[1].strip() for r in rows][::19] == ["1st", "20th"], cls
+        assert {r.count("|") for r in rows} == {header.group(0).count("|")}, cls
 
 
 def test_bundle_srd_joins_keep_one_attribution_each():

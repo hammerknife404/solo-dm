@@ -654,28 +654,28 @@ Constitution modifier per druid level after 1st
 
 ### The Druid
 
-| Level | Proficiency Bonus | Features |
-|---|---|---|
-| 1st | +2 | Druidic, Spellcasting |
-| 2nd | +2 | Wild Shape, Druid Circle |
-| 3rd | +2 |  |
-| 4th | +2 | Wild Shape improvement, Ability Score Improvement |
-| 5th | +3 |  |
-| 6th | +3 | Druid Circle feature |
-| 7th | +3 |  |
-| 8th | +3 | Wild Shape improvement, Ability Score Improvement |
-| 9th | +4 |  |
-| 10th | +4 | Druid Circle feature |
-| 11th | +4 |  |
-| 12th | +4 | Ability Score Improvement |
-| 13th | +5 |  |
-| 14th | +5 | Druid Circle feature |
-| 15th | +5 |  |
-| 16th | +5 | Ability Score Improvement |
-| 17th | +6 |  |
-| 18th | +6 | Timeless Body, Beast Spells |
-| 19th | +6 | Ability Score Improvement |
-| 20th | +6 | Archdruid |
+| Level | Proficiency Bonus | Features | Cantrips Known | Spell Slots per Spell Level: 1st | Spell Slots per Spell Level: 2nd | Spell Slots per Spell Level: 3rd | Spell Slots per Spell Level: 4th | Spell Slots per Spell Level: 5th | Spell Slots per Spell Level: 6th | Spell Slots per Spell Level: 7th | Spell Slots per Spell Level: 8th | Spell Slots per Spell Level: 9th |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1st | +2 | Druidic, Spellcasting | 2 | 2 |  |  |  |  |  |  |  |  |
+| 2nd | +2 | Wild Shape, Druid Circle | 2 | 3 |  |  |  |  |  |  |  |  |
+| 3rd | +2 |  | 2 | 4 | 2 |  |  |  |  |  |  |  |
+| 4th | +2 | Wild Shape improvement, Ability Score Improvement | 3 | 4 | 3 |  |  |  |  |  |  |  |
+| 5th | +3 |  | 3 | 4 | 3 | 2 |  |  |  |  |  |  |
+| 6th | +3 | Druid Circle feature | 3 | 4 | 3 | 3 |  |  |  |  |  |  |
+| 7th | +3 |  | 3 | 4 | 3 | 3 | 1 |  |  |  |  |  |
+| 8th | +3 | Wild Shape improvement, Ability Score Improvement | 3 | 4 | 3 | 3 | 2 |  |  |  |  |  |
+| 9th | +4 |  | 3 | 4 | 3 | 3 | 3 | 1 |  |  |  |  |
+| 10th | +4 | Druid Circle feature | 4 | 4 | 3 | 3 | 3 | 2 |  |  |  |  |
+| 11th | +4 |  | 4 | 4 | 3 | 3 | 3 | 2 | 1 |  |  |  |
+| 12th | +4 | Ability Score Improvement | 4 | 4 | 3 | 3 | 3 | 2 | 1 |  |  |  |
+| 13th | +5 |  | 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 |  |  |
+| 14th | +5 | Druid Circle feature | 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 |  |  |
+| 15th | +5 |  | 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |  |
+| 16th | +5 | Ability Score Improvement | 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |  |
+| 17th | +6 |  | 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | 1 |
+| 18th | +6 | Timeless Body, Beast Spells | 4 | 4 | 3 | 3 | 3 | 3 | 1 | 1 | 1 | 1 |
+| 19th | +6 | Ability Score Improvement | 4 | 4 | 3 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |
+| 20th | +6 | Archdruid | 4 | 4 | 3 | 3 | 3 | 3 | 2 | 2 | 1 | 1 |
 
 ### Druidic
 
@@ -694,29 +694,6 @@ Insight, Medicine, Nature, Perception, Religion, and Survival
 You start with the following equipment, in addition to the equipment granted by your background:
 
 - (*a*) a wooden shield or (*b*) any simple weapon - (*a*) a scimitar or (*b*) any simple melee weapon - Leather armor, an explorer's pack, and a druidic focus (Perception) check but can't decipher it without magic.
-
-| Cantrips Known | Spell Slots per Spell Level: 1st | Spell Slots per Spell Level: 2nd | Spell Slots per Spell Level: 3rd | Spell Slots per Spell Level: 4th | Spell Slots per Spell Level: 5th | Spell Slots per Spell Level: 6th | Spell Slots per Spell Level: 7th | Spell Slots per Spell Level: 8th | Spell Slots per Spell Level: 9th |
-|---|---|---|---|---|---|---|---|---|---|
-| 2 | 2 |  |  |  |  |  |  |  |  |
-| 2 | 3 |  |  |  |  |  |  |  |  |
-| 2 | 4 | 2 |  |  |  |  |  |  |  |
-| 3 | 4 | 3 |  |  |  |  |  |  |  |
-| 3 | 4 | 3 | 2 |  |  |  |  |  |  |
-| 3 | 4 | 3 | 3 |  |  |  |  |  |  |
-| 3 | 4 | 3 | 3 | 1 |  |  |  |  |  |
-| 3 | 4 | 3 | 3 | 2 |  |  |  |  |  |
-| 3 | 4 | 3 | 3 | 3 | 1 |  |  |  |  |
-| 4 | 4 | 3 | 3 | 3 | 2 |  |  |  |  |
-| 4 | 4 | 3 | 3 | 3 | 2 | 1 |  |  |  |
-| 4 | 4 | 3 | 3 | 3 | 2 | 1 |  |  |  |
-| 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 |  |  |
-| 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 |  |  |
-| 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |  |
-| 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |  |
-| 4 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | 1 |
-| 4 | 4 | 3 | 3 | 3 | 3 | 1 | 1 | 1 | 1 |
-| 4 | 4 | 3 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |
-| 4 | 4 | 3 | 3 | 3 | 3 | 2 | 2 | 1 | 1 |
 
 ### Spellcasting
 
@@ -1663,13 +1640,7 @@ You start with the following equipment, in addition to the equipment granted by 
 | 7th | +3 | 4d6 | Evasion |
 | 8th | +3 | 4d6 | Ability Score Improvement |
 | 9th | +4 | 5d6 | Roguish Archetype feature |
-| 10th | +4 | 5d6 | Ability Score |
-
-Thieves' Cant
-
-|  |  |  |  |
-|---|---|---|---|
-|  |  |  | Improvement |
+| 10th | +4 | 5d6 | Ability Score Improvement |
 | 11th | +4 | 6d6 | Reliable Talent |
 | 12th | +4 | 6d6 | Ability Score Improvement |
 | 13th | +5 | 7d6 | Roguish Archetype feature |

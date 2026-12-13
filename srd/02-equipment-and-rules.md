@@ -111,11 +111,9 @@ Weapons with special rules are described here. ***Lance.*** You have disadvantag
 
 ### Weapons
 
-- Name Cost Damage Weight Properties
-- Simple Melee Weapons
-
-|  |  |  |  |  |
+| Name | Cost | Damage | Weight | Properties |
 |---|---|---|---|---|
+| **Simple Melee Weapons** |  |  |  |  |
 | Club | 1 sp | 1d4 bludgeoning | 2 lb. | Light |
 | Dagger | 2 gp | 1d4 piercing | 1 lb. | Finesse, light, thrown (range 20/60) |
 | Greatclub | 2 sp | 1d8 bludgeoning | 10 lb. | Two-handed |
