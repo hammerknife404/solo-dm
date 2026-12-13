@@ -1,0 +1,23 @@
+{
+  "in_game_datetime": "1492-03-01T08:00",
+  "current_location": "Greywater Ford, east bank",
+  "main_objective": "Find the missing caravan",
+  "campaign_configuration": {
+    "setting": "Homebrew frontier", "genre": ["fantasy"], "tone": "grounded heroic",
+    "structure": "open regional campaign", "lethality": "dangerous but telegraphed",
+    "unbalanced_threats": true, "approved_sources": ["SRD 5.1"],
+    "legacy_material_policy": "case by case"
+  },
+  "content_boundaries": {"fade_to_black": ["graphic torture"], "prohibited": [], "ask_first": []},
+  "narrative_preferences": {"detail_level": "high", "exploration_granularity": "purposeful",
+    "travel_compression": "moderate", "grid_preference": "cartesian", "roll_mode": "engine"},
+  "sidekick": {
+    "name": "Bram", "class": "Warrior", "level": 3, "hp_current": 22, "hp_max": 22, "temp_hp": 0,
+    "ac": 16, "conditions": [], "exhaustion": 0, "death_saves": {"successes": 0, "failures": 0},
+    "proficiency_bonus": 2, "abilities": {"str": 16, "dex": 12, "con": 14, "int": 9, "wis": 11, "cha": 10},
+    "hit_dice": {"current": 3, "max": 3, "die": "d8"},
+    "class_resources": {"Second Wind": {"current": 1, "max": 1, "recharge": "short rest"}},
+    "inventory": [{"id": "bram-spear", "item": "Spear", "qty": 1}],
+    "features": ["Martial Role: Defender"], "attacks": [{"name": "Spear", "to_hit": 5, "damage": "1d6+3"}]
+  }
+}

@@ -1,0 +1,50 @@
+# Sheet extraction and mapping
+
+## Extract
+
+PDFs: AcroForm field values first (e.g. `pypdf`), then page text, then visual
+inspection of flattened pages, OCR last. Text/markdown sheets: read directly.
+Record the method in `sheet_source.extraction_method`. Don't trust D&D Beyond
+field names to be stable; map by value, label, and page context. List
+meaningful unmapped non-empty fields instead of dropping them.
+
+## Map everything adjudication needs
+
+- Identity: name, class, subclass, species, background, level.
+  `rules_edition` is always `"2014"`.
+- Abilities as raw scores; proficiency bonus; saving throw and skill
+  modifiers; expertise; passives; initiative; speed (all modes); size; senses;
+  languages.
+- `hp_max`, AC, attacks (to-hit, damage, properties, range), resistances,
+  immunities, vulnerabilities.
+- Features, feats, spellcasting (ability, save DC, attack bonus), known and
+  prepared spells, slot maxima, Hit Dice (`max` = level, `die`), class
+  resources with `max` **and** `recharge`.
+- Equipment: stable `id`, `item`, `qty`, weight, equipped, attuned,
+  consumable, quest item; currency; carrying capacity.
+- Provenance:
+
+  ```json
+  "sheet_source": {"origin": "dndbeyond_pdf", "file": "<name>", "extraction_method": "acroform"}
+  ```
+
+Unknown values stay null or are listed as unknown; never fabricate.
+
+## 2024 content
+
+There is no 2024 mode. If the sheet has Weapon Mastery, "Heroic Inspiration",
+or 2024-only feats, species traits, or subclasses: name each one, propose the
+closest 2014 equivalent, and get the player's confirmation before writing.
+Where nothing fits, say so and let the player choose. Never convert or drop
+silently. Masteries are never recorded or applied; Inspiration is the boolean
+`inspiration`.
+
+## Re-import judgment calls
+
+- Prepared spells come from the sheet; item- or campaign-granted spells are
+  tracked separately so a re-import doesn't erase them.
+- A renamed or ambiguous resource is confirmed with the player before it is
+  merged as "the same pool" (spent uses carry) or a new one (starts full).
+- Removed spell-slot levels only via `remove_spell_slots`, after confirmation.
+- The ledger's inventory is the baseline; the sheet only adds new stable-ID
+  items. Ask once about ambiguous differences.

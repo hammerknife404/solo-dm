@@ -1,0 +1,496 @@
+"""End-to-end tests: every tool is driven through its CLI, exactly as the
+skills tell the model to run it.  Run:  python3 -m pytest -q tests/
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+SKILLS = ROOT / ".claude" / "skills"
+FIX = Path(__file__).parent / "fixtures"
+sys.path.insert(0, str(ROOT / "engine" / "lib"))
+import ledger_core as core  # noqa: E402
+from validate_ledger import validate  # noqa: E402
+
+
+def tool(skill: str, script: str, *args, ok: bool | int = True) -> subprocess.CompletedProcess:
+    proc = subprocess.run([sys.executable, str(SKILLS / skill / "scripts" / script), *map(str, args)],
+                          capture_output=True, text=True)
+    if ok is True:
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+    elif isinstance(ok, int) and ok is not False:
+        assert proc.returncode == ok, f"expected exit {ok}, got {proc.returncode}\n{proc.stdout}{proc.stderr}"
+    return proc
+
+
+def state(live, *ops, ok=True):
+    return tool("state", "state_tool.py", live, *ops, ok=ok)
+
+
+def load(p: Path) -> dict:
+    return json.loads(p.read_text())
+
+
+@pytest.fixture
+def camp(tmp_path):
+    """A fresh campaign with session 1 open. Returns (save, live)."""
+    save, live = tmp_path / "ledger_greywater.json", tmp_path / "live_greywater.json"
+    tool("importcharacter", "importcharacter_tool.py", "new", "--character", FIX / "character.json",
+         "--setup", FIX / "setup.json", "--advancement", FIX / "advancement.json",
+         "--slug", "greywater", "--name", "Greywater", "--out", save)
+    tool("startsession", "startsession_tool.py", "resume", save, "--live", live)
+    return save, live
+
+
+def checkpoint(save, live, recap="Things happened.", ok=True):
+    return tool("checkpoint", "checkpoint_tool.py", "apply", live, "--out", save, "--recap", recap, ok=ok)
+
+
+# ---------------------------------------------------------------------------
+# lifecycle
+# ---------------------------------------------------------------------------
+
+def test_new_campaign_is_inactive_session_zero(tmp_path):
+    save = tmp_path / "ledger_greywater.json"
+    tool("importcharacter", "importcharacter_tool.py", "new", "--character", FIX / "character.json",
+         "--setup", FIX / "setup.json", "--advancement", FIX / "advancement.json",
+         "--slug", "greywater", "--name", "Greywater", "--out", save)
+    led = load(save)
+    sm = led["save_metadata"]
+    assert (sm["session_status"], sm["session_number"], led["pending_session"]) == ("inactive", 0, None)
+    assert led["character"]["class_resources"]["Primeval Awareness"]["recharge"] == "long rest"
+    assert led["character"]["hp_current"] == 34
+    # never overwrites
+    tool("importcharacter", "importcharacter_tool.py", "new", "--character", FIX / "character.json",
+         "--setup", FIX / "setup.json", "--advancement", FIX / "advancement.json",
+         "--slug", "greywater", "--name", "Greywater", "--out", save, ok=10)
+
+
+def test_full_session_lifecycle(camp):
+    save, live = camp
+    assert load(live)["save_metadata"]["session_number"] == 1
+    first_id = load(save)["save_metadata"]["save_id"]
+    state(live, "damage 9", "spend spell_slots.1", "note found wagon tracks")
+    out = checkpoint(save, live, "Found the tracks.").stdout
+    s, l = load(save), load(live)
+    assert s == l, "checkpoint must sync the live file to the save"
+    assert s["ledger_revision"] == 2 and s["save_metadata"]["save_id"] != first_id
+    assert s["save_metadata"]["save_type"] == "checkpoint"
+    assert s["pending_session"]["unsaved_event_notes"] == []
+    assert "found wagon tracks" in out
+    assert "RECOVERY_SNAPSHOT_JSON" in out
+
+    tool("endsession", "endsession_tool.py", "apply", live, "--out", save, "--summary", "Session one.")
+    s = load(save)
+    assert s["save_metadata"]["session_status"] == "inactive"
+    assert s["save_metadata"]["session_number"] == 1
+    assert s["session_summaries"][-1]["session"] == 1 and s["pending_session"] is None
+    # double endsession cannot append a second summary
+    tool("endsession", "endsession_tool.py", "apply", live, "--out", save, "--summary", "again", ok=10)
+    # checkpoint and in-play tools refuse while no session is open
+    checkpoint(save, live, ok=10)
+    state(live, "damage 1", ok=10)
+    tool("startsession", "startsession_tool.py", "resume", save, "--live", live)
+    assert load(live)["save_metadata"]["session_number"] == 2
+    assert load(live)["save_metadata"]["session_status"] == "active"
+
+
+def test_resume_keeps_uncheckpointed_live_changes(camp):
+    save, live = camp
+    checkpoint(save, live)
+    state(live, "damage 5")  # chat dies here, no checkpoint
+    out = tool("startsession", "startsession_tool.py", "resume", save, "--live", live).stdout
+    led = load(live)
+    assert "LIVE FILE" in out
+    assert led["character"]["hp_current"] == 29
+    assert led["save_metadata"]["session_status"] == "interrupted"
+    assert led["save_metadata"]["session_number"] == 1
+    checkpoint(save, live)
+    assert load(save)["save_metadata"]["session_status"] == "active"
+    # --discard-live drops them
+    state(live, "damage 5")
+    tool("startsession", "startsession_tool.py", "resume", save, "--live", live, "--discard-live")
+    assert load(live)["character"]["hp_current"] == 29
+
+
+def test_save_and_live_names_are_enforced(camp, tmp_path):
+    save, live = camp
+    tool("checkpoint", "checkpoint_tool.py", "apply", live, "--out", tmp_path / "ledger_other.json",
+         "--recap", "x", ok=10)
+    tool("checkpoint", "checkpoint_tool.py", "apply", save, "--out", save, "--recap", "x", ok=10)
+    state(save, "damage 1", ok=10)
+
+
+# ---------------------------------------------------------------------------
+# state tool
+# ---------------------------------------------------------------------------
+
+def test_state_ops_rules(camp):
+    save, live = camp
+    out = state(live, "combat start", "concentration Hunter's Mark", "temp 5", "damage 8",
+                "coin -2gp +5cp", "item arrows -6", "time +10m").stdout
+    led = load(live)
+    c = led["character"]
+    assert c["temp_hp"] == 0 and c["hp_current"] == 31  # 5 absorbed, 3 through
+    assert "CON save DC 10" in out
+    assert c["currency"]["gp"] == 40 and c["currency"]["cp"] == 5
+    assert next(i for i in c["inventory"] if i["id"] == "arrows")["qty"] == 14
+    assert led["in_game_datetime"] == "1492-03-01T08:10"
+    assert led["combat_state"]["round"] == 1 and led["combat_state"]["started_at"]
+    # all-or-nothing: second op fails, first is not applied
+    state(live, "heal 3", "coin -500gp", ok=12)
+    assert load(live)["character"]["hp_current"] == 31
+    # dying sidekick
+    state(live, "damage 30 --who sidekick", "death-save success --who sidekick",
+          "death-save nat1 --who sidekick")
+    sk = load(live)["sidekick"]
+    assert sk["hp_current"] == 0 and sk["death_saves"] == {"successes": 1, "failures": 2}
+    assert "unconscious" in sk["conditions"]
+    state(live, "damage 3 --who sidekick --crit")
+    assert "dead" in load(live)["sidekick"]["conditions"]
+    state(live, "heal 5 --who sidekick", ok=12)
+    # massive damage
+    state(live, "damage 100")
+    assert "dead" in load(live)["character"]["conditions"]
+
+
+def test_state_time_requires_iso_and_expires_effects(camp):
+    save, live = camp
+    led = load(live)
+    led["timed_effects"] = [{"name": "Bless", "expires_at": "1492-03-01T08:01"},
+                            {"name": "Longstrider", "expires_at": "1492-03-01T09:00"}]
+    core.write_atomic(led, live)
+    out = state(live, "time +5m").stdout
+    assert "EXPIRED: Bless" in out
+    assert [e["name"] for e in load(live)["timed_effects"]] == ["Longstrider"]
+    state(live, "time set 1492-02-01T00:00", ok=12)  # backwards
+
+
+def test_blind_pool_values_come_from_a_roll_file(camp, tmp_path):
+    save, live = camp
+    roll = tmp_path / "pool.json"
+    out = tool("diceroll", "roll_dice.py", "pool 3d20", "--commit", "ambush pool", "--secret",
+               "--out", roll).stdout
+    assert "<withheld>" in out
+    state(live, f"pool-add ambush --scope ford ambush --roll {roll}", "pool-take ambush")
+    pool = load(live)["blind_pools"][0]
+    assert pool["next_index"] == 1 and pool["values"] == load(roll)["groups"][0]["values"]
+    state(live, f"pool-add again --scope x --roll {roll}", ok=12)  # a roll is used once
+    state(live, "pool-drop ambush", ok=12)  # unused values left
+    state(live, "pool-take ambush", "pool-take ambush", "pool-take ambush", ok=12)  # exhausted
+
+
+# ---------------------------------------------------------------------------
+# sudo
+# ---------------------------------------------------------------------------
+
+def sudo(*args, ok=True):
+    return tool("sudo", "sudo_tool.py", *args, ok=ok)
+
+
+def test_sudo_classes_and_guards(camp):
+    save, live = camp
+    out = sudo("set", live, "character.hp_current", "--value", "20", "--reason", "missed potion").stdout
+    assert "OVERRIDE CLASS: 1" in out and load(live)["character"]["hp_current"] == 20
+    assert load(live)["sudo_overrides"][-1]["session"] == 1
+    sudo("set", live, "current_location", "--value", "Elsewhere", ok=14)  # class 2 needs --yes
+    sudo("set", live, "current_location", "--value", "Elsewhere", "--yes")
+    sudo("set", live, "character.level", "--value", "5", "--yes", ok=14)  # procedure-owned
+    sudo("set", live, "ledger_revision", "--value", "9", "--yes", ok=14)  # class 3
+    sudo("set", live, "sudo_overrides", "--value", "[]", ok=14)  # history cannot shrink
+    sudo("set", live, "character.hp_curent", "--value", "1", ok=11)  # typo guard
+    sudo("set", live, "character.conditions", "--op", "append", "--value", "prone")
+    sudo("set", live, "character.conditions[prone]", "--op", "remove")
+    sudo("set", live, "character.currency.gp", "--op", "sub", "--value", "2")
+    assert load(live)["character"]["currency"]["gp"] == 40
+    # shorthand advancement.* -> character.advancement.* (class 2)
+    out = sudo("classify", live, "advancement.hp_method", ok=2).stdout
+    assert "character.advancement.hp_method" in out
+    # writes only touch the live file
+    sudo("set", save, "character.hp_current", "--value", "1", ok=10)
+
+
+def test_sudo_revert_checks_staleness(camp):
+    save, live = camp
+    sudo("set", live, "character.hp_current", "--value", "20")
+    state(live, "damage 2")
+    sudo("revert", live, ok=14)  # value moved since the override
+    state(live, "heal 2")
+    sudo("revert", live)
+    assert load(live)["character"]["hp_current"] == 34
+    assert load(live)["sudo_overrides"][-1]["reverts"]
+
+
+def test_sudo_correct_writes_state_corrections(camp):
+    save, live = camp
+    sudo("correct", live, "character.abilities.str", "--value", "14", ok=10)  # needs --reason
+    sudo("correct", live, "character.abilities.str", "--value", "14", "--reason", "PDF misread")
+    led = load(live)
+    assert led["state_corrections"][-1]["path"] == "character.abilities.str"
+    assert led["sudo_overrides"] == []
+
+
+def test_sudo_blind_pool_cannot_be_rewritten(camp, tmp_path):
+    save, live = camp
+    roll = tmp_path / "pool.json"
+    tool("diceroll", "roll_dice.py", "pool 2d20", "--commit", "p", "--out", roll)
+    state(live, f"pool-add p1 --scope s --roll {roll}", "pool-take p1")
+    sudo("set", live, "blind_pools[p1].next_index", "--value", "0", "--yes", ok=14)
+    led = load(live)
+    forged = [dict(led["blind_pools"][0], next_index=0)]
+    sudo("set", live, "blind_pools", "--value", json.dumps(forged), "--yes", ok=14)
+    sudo("set", live, "blind_pools", "--value", "[]", "--yes")  # dropping a whole pool is allowed
+
+
+# ---------------------------------------------------------------------------
+# rest
+# ---------------------------------------------------------------------------
+
+def rest(live, rtype, end, *extra, ok=True):
+    return tool("rest", "rest_tool.py", "apply", live, "--type", rtype, "--end-time", end, *extra, ok=ok)
+
+
+def test_rest_recharges_by_tag_and_rests_sidekick(camp, tmp_path):
+    save, live = camp
+    state(live, "spend class_resources.Lucky\\ Charm", "spend class_resources.Primeval\\ Awareness",
+          "spend spell_slots.1", "damage 10", "damage 6 --who sidekick", "spend class_resources.Second\\ Wind --who sidekick")
+    patch = tmp_path / "short.json"
+    patch.write_text(json.dumps({"hit_dice_spent": [{"die": "d10", "roll": 6}],
+                                 "sidekick": {"hit_dice_spent": [{"die": "d8", "roll": 3}]}}))
+    rest(live, "short", "1492-03-01T09:00", "--patch", patch)
+    led = load(live)
+    c, sk = led["character"], led["sidekick"]
+    assert c["hp_current"] == 24 + 8 and c["hit_dice"]["current"] == 3
+    assert c["spell_slots"]["1"]["current"] == 2  # long-rest slot untouched on a short rest
+    assert sk["class_resources"]["Second Wind"]["current"] == 1  # short tag recharged
+    assert sk["hp_current"] == 16 + 5 and sk["rest_state"]["last_short_rest_end"] == "1492-03-01T09:00"
+    assert led["in_game_datetime"] == "1492-03-01T09:00"
+
+    out = rest(live, "long", "1492-03-01T17:00").stdout
+    c = load(live)["character"]
+    assert c["class_resources"]["Primeval Awareness"]["current"] == 2
+    assert c["class_resources"]["Lucky Charm"]["current"] == 0  # 'dawn' is not a rest tag
+    assert "Lucky Charm" in out and "NOT recharged" in out
+    assert c["hp_current"] == 34 and c["spell_slots"]["1"]["current"] == 3
+    rest(live, "long", "1492-03-02T01:00", ok=4)  # 24h gate
+    rest(live, "short", "1492-03-01T10:00", ok=10)  # end time before the clock
+
+
+def test_rest_rejects_unknown_patch_keys_and_combat(camp, tmp_path):
+    save, live = camp
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"hit_dice_spend": [{"roll": 3}]}))
+    rest(live, "short", "1492-03-01T09:00", "--patch", bad, ok=12)
+    state(live, "combat start")
+    rest(live, "short", "1492-03-01T09:00", ok=4)
+
+
+# ---------------------------------------------------------------------------
+# levelup
+# ---------------------------------------------------------------------------
+
+LEVEL5 = {
+    "proficiency_bonus": 3,
+    "features": ["Favored Enemy", "Natural Explorer", "Fighting Style: Archery",
+                 "Hunter's Prey: Colossus Slayer", "Extra Attack"],
+    "saving_throws": {"str": 4, "dex": 6, "con": 2, "int": 0, "wis": 2, "cha": -1},
+    "skills": {"perception": 5, "stealth": 6, "survival": 5},
+    "spell_slots": {"1": {"max": 4}, "2": {"max": 2}},
+}
+
+
+def test_levelup_milestone(camp, tmp_path):
+    save, live = camp
+    patch = tmp_path / "l5.json"
+    patch.write_text(json.dumps(LEVEL5))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", patch, ok=4)  # rung not reached
+    state(live, "milestone 5", "damage 10", "spend spell_slots.1")
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", patch, ok=12)  # rung 7 missing
+    patch.write_text(json.dumps(dict(LEVEL5, ladder_add=[{"level": 7, "trigger": "Toll-keeper's rival exposed"}])))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", patch)
+    c = load(live)["character"]
+    assert c["level"] == 5 and c["hp_max"] == 34 + 8 and c["hp_current"] == 32  # 10 damage carried
+    assert c["hit_dice"] == {"current": 5, "max": 5, "die": "d10"}
+    assert c["spell_slots"]["1"] == {"current": 3, "max": 4, "recharge": "long rest"}
+    assert c["spell_slots"]["2"]["current"] == 2
+    assert c["advancement"]["log"][-1]["session"] == 1
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps(dict(LEVEL5, proficiency_bonus=2)))
+    state(live, "milestone 6")
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "6", "--patch", bad, ok=12)
+
+
+def test_levelup_xp_requires_new_threshold(tmp_path):
+    save, live = tmp_path / "ledger_xpc.json", tmp_path / "live_xpc.json"
+    adv = tmp_path / "adv.json"
+    adv.write_text(json.dumps({"mode": "xp", "hp_method": "rolled", "xp_current": 2700, "xp_next": 6500}))
+    tool("importcharacter", "importcharacter_tool.py", "new", "--character", FIX / "character.json",
+         "--setup", FIX / "setup.json", "--advancement", adv, "--slug", "xpc", "--name", "XP", "--out", save)
+    tool("startsession", "startsession_tool.py", "resume", save, "--live", live)
+    state(live, "xp +3800")
+    patch = tmp_path / "p.json"
+    patch.write_text(json.dumps(dict(LEVEL5, hp_gain_roll=7)))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", patch, ok=12)  # no xp_next
+    patch.write_text(json.dumps(dict(LEVEL5, hp_gain_roll=7, xp_next=14000)))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", patch)
+    assert load(live)["character"]["hp_max"] == 34 + 9
+    tool("levelup", "levelup_tool.py", "trigger", live, "--to", "6", ok=4)
+
+
+def test_levelup_sidekick(camp, tmp_path):
+    save, live = camp
+    patch = tmp_path / "sk.json"
+    patch.write_text(json.dumps({"proficiency_bonus": 2, "features": ["Martial Role: Defender", "Improved Critical"]}))
+    tool("levelup", "levelup_tool.py", "apply", live, "--actor", "sidekick", "--to", "4", "--patch", patch)
+    sk = load(live)["sidekick"]
+    assert sk["level"] == 4 and sk["hp_max"] == 22 + 7 and sk["hit_dice"]["max"] == 4
+    # cannot pass the character
+    tool("levelup", "levelup_tool.py", "trigger", live, "--actor", "sidekick", "--to", "5", ok=4)
+
+
+# ---------------------------------------------------------------------------
+# import merge
+# ---------------------------------------------------------------------------
+
+def test_import_merge(camp, tmp_path):
+    save, live = camp
+    state(live, "damage 10", "item potion-healing -1")
+    patch = tmp_path / "merge.json"
+    patch.write_text(json.dumps({"ac": 16, "inventory_additions": [
+        {"id": "potion-healing", "item": "Potion of Healing", "qty": 2},
+        {"id": "cloak", "item": "Elven Cloak", "qty": 1}]}))
+    out = tool("importcharacter", "importcharacter_tool.py", "merge", live, "--patch", patch,
+               "--out", save).stdout
+    s = load(save)
+    assert s == load(live) and s["ledger_revision"] == 2 and s["save_metadata"]["save_type"] == "import"
+    inv = {i["id"]: i["qty"] for i in s["character"]["inventory"]}
+    assert inv["potion-healing"] == 1 and inv["cloak"] == 1  # stale sheet never restores consumables
+    assert "already present" in out
+    patch.write_text(json.dumps({"level": 5, "hp_max": 42}))
+    tool("importcharacter", "importcharacter_tool.py", "merge", live, "--patch", patch, "--out", save, ok=4)
+    patch.write_text(json.dumps({"inventory": []}))
+    tool("importcharacter", "importcharacter_tool.py", "merge", live, "--patch", patch, "--out", save, ok=12)
+
+
+# ---------------------------------------------------------------------------
+# load-time: reconcile, migrate, overlay, memory record
+# ---------------------------------------------------------------------------
+
+def test_reconcile_and_memory_record(camp, tmp_path):
+    save, live = camp
+    out = checkpoint(save, live).stdout
+    record = tmp_path / "memory.md"
+    record.write_text(out.split("verbatim (one record per campaign) ---\n\n", 1)[1])
+    mem = tmp_path / "mem.json"
+    tool("startsession", "startsession_tool.py", "extract-record", record, "--out", mem)
+    older = tmp_path / "older.json"
+    shutil.copy(save, older)
+    checkpoint(save, live)
+    sel = tmp_path / "selected.json"
+    out = tool("startsession", "startsession_tool.py", "reconcile", "--candidate", f"{mem}:memory",
+               "--candidate", f"{save}:project", "--out", sel).stdout
+    assert "project" in out and load(sel)["ledger_revision"] == 3
+    assert load(sel)["save_metadata"]["pending_recovery_save"] is True  # project was not primary here
+    # tampered candidate is skipped; other-campaign candidate is refused
+    bad = load(older)
+    bad["character"]["hp_current"] = 1
+    (tmp_path / "tampered.json").write_text(json.dumps(bad))
+    out = tool("startsession", "startsession_tool.py", "reconcile", "--candidate", tmp_path / "tampered.json",
+               "--candidate", older, "--out", sel)
+    assert "content_hash mismatch" in out.stderr
+    other = load(older)
+    other["campaign_slug"] = "other"
+    other["save_metadata"]["content_hash"] = core.compute_content_hash(other)
+    (tmp_path / "other.json").write_text(json.dumps(other))
+    tool("startsession", "startsession_tool.py", "reconcile", "--candidate", older,
+         "--candidate", tmp_path / "other.json", "--out", sel, ok=10)
+    # truncated record is refused
+    record.write_text(record.read_text()[:-400])
+    tool("startsession", "startsession_tool.py", "extract-record", record, "--out", mem, ok=10)
+
+
+def test_overlay_anchor_refuses_provenance(camp, tmp_path):
+    save, live = camp
+    anchor = tmp_path / "anchor.json"
+    anchor.write_text(json.dumps({"ledger_revision": 99}))
+    tool("startsession", "startsession_tool.py", "overlay-anchor", save, "--anchor", anchor,
+         "--out", tmp_path / "o.json", ok=12)
+    anchor.write_text(json.dumps({"current_location": "The mill", "character": {"hp_current": 20}}))
+    out = tool("startsession", "startsession_tool.py", "overlay-anchor", save, "--anchor", anchor,
+               "--out", tmp_path / "o.json").stdout
+    assert "character.hp_current: 34 -> 20" in out
+    assert load(tmp_path / "o.json")["save_metadata"]["pending_recovery_save"] is True
+
+
+def test_migrate_2_0_and_legacy(tmp_path):
+    led = load(ROOT / "engine" / "references" / "example-ledger.json")
+    old = json.loads(json.dumps(led))
+    old["schema_version"] = "2.0.0"
+    old["character"]["heroic_inspiration"] = old["character"].pop("inspiration")
+    old["character"]["weapon_masteries"] = ["Longbow: Slow"]
+    old["save_metadata"].pop("content_hash", None)
+    src = tmp_path / "old.json"
+    src.write_text(json.dumps(old))
+    out = tool("startsession", "startsession_tool.py", "migrate", src, "--out", tmp_path / "m.json").stdout
+    m = load(tmp_path / "m.json")
+    assert m["schema_version"] == "2.1.0" and "weapon_masteries" not in m["character"]
+    assert m["legacy_extra"]["removed_weapon_masteries"]["character"] == ["Longbow: Slow"]
+    assert "pending_recovery_save" in out
+
+    legacy = {k: v for k, v in led.items() if k not in (
+        "schema_version", "engine_version", "save_metadata", "campaign_configuration", "npcs",
+        "session_summaries", "pending_session")}
+    legacy["last_session_end"] = "2025-12-31T22:31:00-05:00"
+    legacy["homebrew_table"] = {"d6": "goats"}
+    src.write_text(json.dumps(legacy))
+    out = tool("startsession", "startsession_tool.py", "migrate", src, "--out", tmp_path / "l.json").stdout
+    m = load(tmp_path / "l.json")
+    assert m["legacy_extra"]["homebrew_table"] == {"d6": "goats"}
+    assert m["save_metadata"]["save_type"] == "recovery"
+    assert "campaign_configuration.setting" in out  # placeholders reported
+
+
+# ---------------------------------------------------------------------------
+# reference files + packaging
+# ---------------------------------------------------------------------------
+
+def test_example_ledger_is_valid():
+    led = load(ROOT / "engine" / "references" / "example-ledger.json")
+    assert core.validate_full(led) == []
+    assert core.verify_content_hash(led) is None
+
+
+def test_validator_cross_field_checks():
+    led = load(ROOT / "engine" / "references" / "example-ledger.json")
+    led["character"]["proficiency_bonus"] = 3
+    led["character"]["hit_dice"]["max"] = 3
+    led["save_metadata"]["session_status"] = "inactive"
+    errors = "\n".join(validate(led))
+    assert "proficiency_bonus" in errors and "hit_dice.max" in errors and "pending_session" in errors
+
+
+def test_packaged_skills_are_self_contained(tmp_path):
+    subprocess.run([sys.executable, str(ROOT / "tools" / "package_skills.py"), "--out", str(tmp_path)],
+                   check=True, capture_output=True)
+    for skill in ("startsession", "checkpoint", "endsession", "state", "sudo", "rest", "levelup",
+                  "importcharacter", "diceroll"):
+        with zipfile.ZipFile(tmp_path / f"{skill}.skill") as zf:
+            names = zf.namelist()
+            assert f"{skill}/SKILL.md" in names
+            if skill != "diceroll":
+                assert f"{skill}/scripts/ledger_core.py" in names
+                assert f"{skill}/references/ledger-schema.json" in names
+            zf.extractall(tmp_path / "x")
+    # a packaged tool runs from its own folder with no repo around it
+    proc = subprocess.run([sys.executable, "-I", str(tmp_path / "x" / "state" / "scripts" / "state_tool.py"),
+                           str(ROOT / "engine" / "references" / "example-ledger.json"), "show"],
+                          capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr

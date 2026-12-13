@@ -1,0 +1,296 @@
+{
+  "schema_version": "2.1.0",
+  "engine_version": "5",
+  "campaign_slug": "example-campaign",
+  "campaign_name": "Example Campaign",
+  "ledger_revision": 2,
+  "save_metadata": {
+    "save_id": "save-20260101-091400-r2-2f0aa2",
+    "save_type": "checkpoint",
+    "saved_at": "2026-01-01T09:14:00-05:00",
+    "last_state_save": "2026-01-01T09:14:00-05:00",
+    "last_checkpoint": "2026-01-01T09:14:00-05:00",
+    "last_session_start": "2026-01-01T08:00:00-05:00",
+    "last_session_end": null,
+    "session_status": "active",
+    "session_number": 1,
+    "source_revision": 1,
+    "recovery_note": null,
+    "pending_recovery_save": false,
+    "content_hash": "4ab43eb1b7dea7511a1442dd4503872e6c5e037b08e44e08e51996e4142a9fa9"
+  },
+  "in_game_datetime": "1492-03-01T11:00",
+  "current_location": "Greywater Ford, east bank",
+  "main_objective": "Find the missing caravan",
+  "environment": null,
+  "light_and_visibility": null,
+  "campaign_configuration": {
+    "setting": "Homebrew frontier",
+    "genre": [
+      "fantasy"
+    ],
+    "tone": "grounded heroic",
+    "structure": "open regional campaign",
+    "lethality": "dangerous but telegraphed",
+    "unbalanced_threats": true,
+    "approved_sources": [
+      "SRD 5.1"
+    ],
+    "legacy_material_policy": "case by case"
+  },
+  "house_rules": [],
+  "content_boundaries": {
+    "fade_to_black": [
+      "graphic torture"
+    ],
+    "prohibited": [],
+    "ask_first": []
+  },
+  "narrative_preferences": {
+    "detail_level": "high",
+    "exploration_granularity": "purposeful",
+    "travel_compression": "moderate",
+    "grid_preference": "cartesian",
+    "roll_mode": "engine"
+  },
+  "character": {
+    "name": "Example Ranger",
+    "class": "Ranger",
+    "subclass": "Hunter",
+    "species": "Wood Elf",
+    "background": "Outlander",
+    "level": 4,
+    "hp_max": 34,
+    "ac": 15,
+    "abilities": {
+      "str": 12,
+      "dex": 16,
+      "con": 14,
+      "int": 10,
+      "wis": 15,
+      "cha": 8
+    },
+    "proficiency_bonus": 2,
+    "saving_throws": {
+      "str": 3,
+      "dex": 5,
+      "con": 2,
+      "int": 0,
+      "wis": 2,
+      "cha": -1
+    },
+    "skills": {
+      "perception": 4,
+      "stealth": 5,
+      "survival": 4
+    },
+    "proficiencies": [
+      "Perception",
+      "Stealth",
+      "Survival"
+    ],
+    "expertise": [],
+    "feats": [],
+    "features": [
+      "Favored Enemy",
+      "Natural Explorer",
+      "Fighting Style: Archery",
+      "Hunter's Prey: Colossus Slayer"
+    ],
+    "passive_perception": 14,
+    "passive_investigation": 10,
+    "passive_insight": 12,
+    "initiative": 3,
+    "speed": {
+      "walk": 35
+    },
+    "size": "Medium",
+    "senses": [
+      "Darkvision 60 ft."
+    ],
+    "languages": [
+      "Common",
+      "Elvish"
+    ],
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "attacks": [
+      {
+        "name": "Longbow",
+        "to_hit": 7,
+        "damage": "1d8+3 piercing",
+        "range": "150/600"
+      }
+    ],
+    "spellcasting": {
+      "ability": "wis",
+      "save_dc": 12,
+      "attack_bonus": 4
+    },
+    "hit_dice": {
+      "max": 4,
+      "die": "d10",
+      "current": 4
+    },
+    "spell_slots": {
+      "1": {
+        "max": 3,
+        "current": 2,
+        "recharge": "long rest"
+      }
+    },
+    "known_spells": [
+      "Hunter's Mark",
+      "Cure Wounds",
+      "Ensnaring Strike"
+    ],
+    "prepared_spells": [],
+    "class_resources": {
+      "Primeval Awareness": {
+        "max": 2,
+        "recharge": "long rest",
+        "current": 2
+      },
+      "Lucky Charm": {
+        "max": 1,
+        "recharge": "dawn",
+        "current": 1
+      }
+    },
+    "inventory": [
+      {
+        "id": "longbow-1",
+        "item": "Longbow",
+        "qty": 1,
+        "equipped": true,
+        "consumable": false
+      },
+      {
+        "id": "arrows",
+        "item": "Arrows",
+        "qty": 14,
+        "consumable": true
+      },
+      {
+        "id": "potion-healing",
+        "item": "Potion of Healing",
+        "qty": 2,
+        "consumable": true
+      }
+    ],
+    "currency": {
+      "pp": 0,
+      "gp": 42,
+      "ep": 0,
+      "sp": 10,
+      "cp": 0
+    },
+    "sheet_source": {
+      "origin": "dndbeyond_pdf",
+      "file": "ranger.pdf",
+      "extraction_method": "acroform",
+      "imported": "2026-01-01T08:00:00-05:00"
+    },
+    "rules_edition": "2014",
+    "advancement": {
+      "mode": "milestone",
+      "hp_method": "fixed",
+      "ladder": [
+        {
+          "level": 5,
+          "trigger": "The caravan's fate is discovered",
+          "reached": false
+        },
+        {
+          "level": 6,
+          "trigger": "The ford toll-keeper's debt is settled",
+          "reached": false
+        }
+      ],
+      "log": []
+    },
+    "hp_current": 28,
+    "temp_hp": 0,
+    "conditions": [],
+    "exhaustion": 0,
+    "inspiration": false,
+    "death_saves": {
+      "successes": 0,
+      "failures": 0
+    }
+  },
+  "sidekick": {
+    "name": "Bram",
+    "class": "Warrior",
+    "level": 3,
+    "hp_current": 22,
+    "hp_max": 22,
+    "temp_hp": 0,
+    "ac": 16,
+    "conditions": [],
+    "exhaustion": 0,
+    "death_saves": {
+      "successes": 0,
+      "failures": 0
+    },
+    "proficiency_bonus": 2,
+    "abilities": {
+      "str": 16,
+      "dex": 12,
+      "con": 14,
+      "int": 9,
+      "wis": 11,
+      "cha": 10
+    },
+    "hit_dice": {
+      "current": 3,
+      "max": 3,
+      "die": "d8"
+    },
+    "class_resources": {
+      "Second Wind": {
+        "current": 1,
+        "max": 1,
+        "recharge": "short rest"
+      }
+    },
+    "inventory": [
+      {
+        "id": "bram-spear",
+        "item": "Spear",
+        "qty": 1
+      }
+    ],
+    "features": [
+      "Martial Role: Defender"
+    ],
+    "attacks": [
+      {
+        "name": "Spear",
+        "to_hit": 5,
+        "damage": "1d6+3"
+      }
+    ]
+  },
+  "npcs": [],
+  "factions": [],
+  "quests": [],
+  "known_locations": [],
+  "clocks_and_threats": [],
+  "timed_effects": [],
+  "combat_state": null,
+  "blind_pools": [],
+  "pending_session": {
+    "started_at": "2026-01-01T08:00:00-05:00",
+    "last_checkpoint_at": "2026-01-01T09:14:00-05:00",
+    "recap_segments": [
+      "Crossed Greywater Ford, found wagon tracks leading into the reeds, and drove off the reed-hag's scout."
+    ],
+    "unsaved_event_notes": []
+  },
+  "unresolved_rulings": [],
+  "session_summaries": [],
+  "sudo_overrides": [],
+  "state_corrections": []
+}

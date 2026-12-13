@@ -1,0 +1,3 @@
+{"mode": "milestone", "hp_method": "fixed",
+ "ladder": [{"level": 5, "trigger": "The caravan's fate is discovered"},
+            {"level": 6, "trigger": "The ford toll-keeper's debt is settled"}]}
