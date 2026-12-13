@@ -276,6 +276,37 @@ def test_validator_checks_linked_effects(camp):
     assert not any("timed_effects[4]" in e for e in errors)
 
 
+def test_combat_rounds_move_the_clock_and_expire_effects(camp):
+    save, live = camp
+    state(live, "combat start", "effect add Bless --for 1m --concentration")
+    assert load(live)["combat_state"]["clock_at_start"] == "1492-03-01T08:00"
+    out = state(live, "combat next").stdout
+    assert "1492-03-01T08:00 -> 1492-03-01T08:00:06" in out
+    state(live, *["combat next"] * 8)  # round 10: Bless still up
+    assert load(live)["in_game_datetime"] == "1492-03-01T08:00:54" and "Bless" in effects(live)
+    out = state(live, "combat next").stdout  # round 11 starts: 1 minute is over
+    assert "EXPIRED: Bless (character)" in out
+    assert load(live)["character"]["concentration"] is None
+    state(live, "combat round 9", ok=12)  # backwards
+    state(live, "combat round 13")
+    assert load(live)["in_game_datetime"] == "1492-03-01T08:01:12"
+    out = state(live, "combat end").stdout
+    assert "ended after round 13 (about 78s in-game" in out and "NEXT: /checkpoint" in out
+    state(live, "time +10m")
+    assert load(live)["in_game_datetime"] == "1492-03-01T08:11:12"
+    checkpoint(save, live)  # a seconds-precision clock saves and validates
+
+
+def test_effect_cast_mid_combat_expires_by_round(camp):
+    save, live = camp
+    state(live, "combat start", "combat round 4", "effect add Shield of Faith --for 1m --concentration")
+    assert effects(live)["Shield of Faith"]["expires_at"] == "1492-03-01T08:01:18"
+    state(live, *["combat next"] * 9)  # round 13: cast in round 4, 10 rounds = rounds 4-13
+    assert "Shield of Faith" in effects(live)
+    state(live, "combat next")
+    assert "Shield of Faith" not in effects(live)
+
+
 def test_blind_pool_values_come_from_a_roll_file(camp, tmp_path):
     save, live = camp
     roll = tmp_path / "pool.json"

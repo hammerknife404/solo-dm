@@ -22,6 +22,10 @@ spell slots and class resources, ammunition and consumables, loot, coin (with
 change-making), conditions, exhaustion, concentration (with the DC on
 damage), time, and combat start, turn order and end. Milestones and XP too.
 
+In a fight, each round is 6 seconds on the in-game clock, so a 1-minute
+spell lasts exactly 10 rounds. When the fight ends Claude saves with
+`/checkpoint` before moving on.
+
 Spells and effects with a duration are tracked with an end time on the
 in-game clock. They are linked to the state they hold up: a concentration
 spell ends when concentration breaks (failed save, a new concentration spell,
