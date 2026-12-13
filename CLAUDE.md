@@ -59,7 +59,8 @@ and project instructions, which are not in this repo.
 ## Maintaining
 
 - Edit shared code in `engine/lib/`; skills symlink to it.
-- `python3 -m pytest -q tests/` before committing.
+- `python3 -m pytest -q tests/` before committing. CI (`ci.yml`) runs it on every PR
+  (Python 3.10 and 3.13).
 - `python3 tools/package_skills.py` builds `dist/*.skill` for claude.ai upload.
 - `python3 tools/build_bundle.py` builds one shareable zip (skills + project).
 - Release: Actions → Release → Run workflow with `vX.Y.Z` (or push the tag);

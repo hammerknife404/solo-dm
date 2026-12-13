@@ -8,6 +8,7 @@ engine/references/            schema, model, fields, persistence, migration, exa
 tests/                        end-to-end tests through every CLI
 tools/package_skills.py       dist/*.skill for claude.ai
 tools/build_bundle.py         dist/solo-dm-engine-<ver>.zip
+.github/workflows/ci.yml      tests on every PR (Python 3.10, 3.13)
 .github/workflows/release.yml test → bundle → GitHub release
 wiki/                         this wiki's source (wiki.yml publishes it on merge)
 ```
