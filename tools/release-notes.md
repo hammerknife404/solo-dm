@@ -6,12 +6,12 @@ A solo D&D 5e (2014 / SRD 5.1) campaign engine for Claude. Every die is actually
 ```
 solo-dm-engine/
   START-HERE.md   setup for both paths + command list
-  claude-ai/      9 .skill files: upload all of them to claude.ai
+  claude-ai/      9 .skill files (upload all) + srd/ (3 SRD files for Project knowledge)
   claude-code/    the same engine as a project folder for Claude Code
 ```
 
 ## Quick start
-- **claude.ai:** enable code execution and Skills, upload all 9 `.skill` files, make a Project, add the SRD 5.1 (and your sheet), then say "new campaign". After each `/checkpoint` or `/endsession`, download `ledger_<campaign>.json` and replace the copy in the Project.
+- **claude.ai:** enable code execution and Skills, upload all 9 `.skill` files, make a Project, add the 3 SRD files from `claude-ai/srd/` (and your sheet), then say "new campaign". After each `/checkpoint` or `/endsession`, download `ledger_<campaign>.json` and replace the copy in the Project.
 - **Claude Code:** `cd claude-code && claude`, then "new campaign". Python 3.10+.
 
 ## Commands
