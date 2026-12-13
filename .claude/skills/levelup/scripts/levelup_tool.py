@@ -275,6 +275,9 @@ def apply_levelup(ledger: dict, to: int, patch: dict, actor: str) -> list[str]:
     new_cur, why = core.merge_hp(cur, old_max, new_max)
     creature["hp_max"], creature["hp_current"] = new_max, new_cur
     notes.append(f"hp_current: {orig_cur} -> {new_cur} ({why})")
+    clamp = core.clamp_hp(creature, "hp_current")
+    if clamp:
+        notes.append(clamp)
 
     if taken is not None:
         core.rebuild_hit_dice(creature, notes)

@@ -258,6 +258,9 @@ def apply_merge(ledger: dict, patch: dict) -> list[str]:
         new_cur, why = core.merge_hp(old_cur, old_max, patch["hp_max"])
         char["hp_max"], char["hp_current"] = patch["hp_max"], new_cur
         notes.append(f"hp: {old_cur}/{old_max} -> {new_cur}/{patch['hp_max']} ({why})")
+        clamp = core.clamp_hp(char, "hp")
+        if clamp:
+            notes.append(clamp)
     elif new_level > old_level:
         raise conflict("a level increase must carry the sheet's hp_max")
     if "classes" in patch:

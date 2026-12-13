@@ -28,11 +28,14 @@ Shorter than 1 h (short) or 8 h (long) is allowed with a warning.
 
 ## Long rest
 
-- HP to max, temp HP cleared, death saves reset.
+- HP to max, temp HP cleared, death saves reset. HP-maximum drains (Life
+  Drain and the like) end first. At exhaustion 4+ the maximum is still halved,
+  so exhaustion is lowered before HP is restored: resting from 5 to 4 leaves
+  you at half, from 4 to 3 at full.
 - Regain spent Hit Dice up to **half your total (minimum 1)**.
 - Pools tagged `short rest` or `long rest` recharge. Untagged spell slots
   count as long rest.
-- Exhaustion −1 **only with food and water**.
+- Exhaustion −1 **only with food and water** (applied before HP is restored).
 - Concentration ends unless maintained.
 - Prepared spells can be changed.
 

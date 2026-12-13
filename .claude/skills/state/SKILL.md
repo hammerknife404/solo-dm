@@ -29,8 +29,12 @@ Full op list: `python3 scripts/state_tool.py --help`.
 | cast a 2nd-level spell / use Ki | `spend spell_slots.2` / `spend class_resources.Ki 2` |
 | arrows fired, potion drunk | `item arrows -3`, `item potion-healing -1` |
 | loot | `item-add '{"item":"Silver Dagger","qty":1,"weight_each":1}'` |
+| attune to a magic item | `item-add '{"item":"Ring of Protection","qty":1,"attuned":true}'` (a 4th attuned item is refused: at most 3) |
 | purchase | `coin -5gp +3sp` (never goes negative; make change explicitly) |
 | poisoned / prone | `condition add poisoned`, `condition remove prone` |
+| forced march, no sleep | `exhaustion +1` (at 4+ the HP maximum is halved; HP above it is lowered) |
+| Life Drain for 7, a vampire's bite | `max-hp reduce 7 --source Life Drain` (until a long rest; 0 max = dead) |
+| greater restoration ends the reduction | `max-hp clear` |
 | cast a spell with a duration | `effect add Bless --for 1m --concentration`, `effect add Mage Armor --for 8h`, `effect add Alarm --indefinite` |
 | effect that grants temp HP | `effect add False Life --for 1h --temp-hp 7` (expiry removes what is left) |
 | new temp HP is lower, player wants it anyway | `temp 4 --swap` (or `effect add ... --temp-hp 4 --swap`); without it the higher pool stays |

@@ -195,7 +195,7 @@ def apply_hit_dice(actor: dict, entries: list, label: str, diffs: list[str]) -> 
             raise conflict(f"{label}: no {die} Hit Dice remaining")
         gain = max(0, entry["roll"] + con_mod)
         old = actor["hp_current"]
-        actor["hp_current"] = min(actor["hp_max"], old + gain)
+        actor["hp_current"] = min(core.effective_hp_max(actor), old + gain)
         pool["current"] -= 1
         core.sync_hit_dice(actor)
         diffs.append(f"{label}: Hit Die {die} {entry['roll']}{con_mod:+d} = {gain}; hp {old}->"
@@ -270,20 +270,25 @@ def apply_slot_recovery(actor: dict, spec: dict, label: str, diffs: list[str]) -
 
 
 def apply_long(actor: dict, patch: dict, label: str, diffs: list[str]) -> None:
-    old = actor["hp_current"]
-    if old != actor["hp_max"]:
-        actor["hp_current"] = actor["hp_max"]
-        diffs.append(f"{label}: hp {old}->{actor['hp_max']}")
-    regain_hit_dice(actor, patch.get("hit_dice_regain"), label, diffs)
-    if actor.get("temp_hp"):
-        diffs.append(f"{label}: temp_hp {actor['temp_hp']}->0")
-        actor["temp_hp"] = 0
+    # Exhaustion and HP-maximum reductions first: HP is restored to the maximum
+    # the creature wakes up with (exhaustion 5 -> 4 still halves it).
     exhaustion = actor.get("exhaustion", 0)
     if exhaustion and patch.get("food_and_water"):
         actor["exhaustion"] = exhaustion - 1
         diffs.append(f"{label}: exhaustion {exhaustion}->{exhaustion - 1} (food and water)")
     elif exhaustion:
         diffs.append(f"{label}: exhaustion stays {exhaustion} (no food_and_water)")
+    if actor.get("hp_max_reductions"):
+        diffs.append(f"{label}: HP-maximum reduction of {core.hp_max_reduction(actor)} ends")
+        actor["hp_max_reductions"] = []
+    old, eff = actor["hp_current"], core.effective_hp_max(actor)
+    if old != eff:
+        actor["hp_current"] = eff
+        diffs.append(f"{label}: hp {old}->{core.hp_max_text(actor)}")
+    regain_hit_dice(actor, patch.get("hit_dice_regain"), label, diffs)
+    if actor.get("temp_hp"):
+        diffs.append(f"{label}: temp_hp {actor['temp_hp']}->0")
+        actor["temp_hp"] = 0
     ds = actor.get("death_saves") or {}
     if ds.get("successes") or ds.get("failures"):
         actor["death_saves"] = {"successes": 0, "failures": 0}
@@ -336,7 +341,7 @@ def cmd_plan(args) -> int:
     print("\n".join(f"  - {l}" for l in lines))
     actors = [("character", ledger["character"])] + ([("sidekick", ledger["sidekick"])] if sk_rests else [])
     for label, actor in actors:
-        print(f"\n{label}: HP {actor['hp_current']}/{actor['hp_max']}, Hit Dice {hd_text(actor)}")
+        print(f"\n{label}: HP {actor['hp_current']}/{core.hp_max_text(actor)}, Hit Dice {hd_text(actor)}")
         will, skipped = plan_recharge(actor, label, args.type)
         print("  will recharge: " + ("; ".join(will) if will else "nothing below max"))
         for s in skipped:

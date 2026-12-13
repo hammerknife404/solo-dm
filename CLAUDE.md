@@ -8,7 +8,7 @@ file is only the map. Shared code and docs exist once, in `engine/`.
 | Player says | Skill | Tool |
 |---|---|---|
 | `/startsession`, "let's continue" | startsession | `startsession_tool.py` migrate / extract-record / reconcile / overlay-anchor / resume |
-| damage, healing, slots, items, coin, conditions, time, combat start/end, blind pools | state | `state_tool.py LIVE 'op' ...` |
+| damage, healing, HP-max drains, slots, items, coin, conditions, time, combat start/end, blind pools | state | `state_tool.py LIVE 'op' ...` |
 | any roll | diceroll | `roll_dice.py` (only RNG) |
 | `/rest short\|long` | rest | `rest_tool.py` plan / apply |
 | `/levelup`, milestone or XP reached | levelup | `levelup_tool.py` trigger / plan / apply (`--actor sidekick`) |

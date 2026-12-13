@@ -446,6 +446,75 @@ def test_rest_recharges_by_tag_and_rests_sidekick(camp, tmp_path):
     rest(live, "short", "1492-03-01T10:00", ok=10)  # end time before the clock
 
 
+def test_exhaustion_4_halves_the_hp_maximum(camp, tmp_path):
+    save, live = camp
+    state(live, "damage 4")
+    out = state(live, "exhaustion 4").stdout
+    assert "halves the HP maximum" in out and load(live)["character"]["hp_current"] == 17  # 30 clamped
+    state(live, "heal 10")
+    c = load(live)["character"]
+    assert c["hp_current"] == 17 and c["hp_max"] == 34  # hp_max itself is untouched
+    assert "HP 17/17 (of 34: exhaustion 4)" in state(live, "show").stdout
+    state(live, "exhaustion +1", "damage 5")
+    food = tmp_path / "food.json"
+    food.write_text(json.dumps({"food_and_water": True}))
+    rest(live, "long", "1492-03-01T17:00", "--patch", food)  # 5 -> 4: still halved
+    c = load(live)["character"]
+    assert c["exhaustion"] == 4 and c["hp_current"] == 17
+    rest(live, "long", "1492-03-02T17:00", "--patch", food)  # 4 -> 3: full maximum again
+    c = load(live)["character"]
+    assert c["exhaustion"] == 3 and c["hp_current"] == 34
+    out = state(live, "exhaustion 5", "exhaustion 2").stdout
+    assert "back to 34" in out and load(live)["character"]["hp_current"] == 17  # no free healing
+
+
+def test_hp_max_reduction_until_long_rest(camp, tmp_path):
+    save, live = camp
+    out = state(live, "max-hp reduce 7 --source Life Drain").stdout
+    c = load(live)["character"]
+    assert c["hp_current"] == 27 and c["hp_max"] == 34
+    assert c["hp_max_reductions"] == [{"amount": 7, "source": "Life Drain"}] and "until a long rest" in out
+    state(live, "heal 20")
+    assert load(live)["character"]["hp_current"] == 27
+    # composes with exhaustion: halve first, then subtract
+    state(live, "exhaustion 4", "max-hp reduce 3 --source bite")
+    assert load(live)["character"]["hp_current"] == 17 - 10
+    state(live, "exhaustion 0", "damage 2")
+    patch = tmp_path / "short.json"
+    patch.write_text(json.dumps({"hit_dice_spent": [{"die": "d10", "roll": 10}, {"die": "d10", "roll": 10}]}))
+    rest(live, "short", "1492-03-01T09:00", "--patch", patch)  # 5 + 2 x 12, capped at 34 - 10
+    assert load(live)["character"]["hp_current"] == 24
+    out = rest(live, "long", "1492-03-01T17:00").stdout
+    c = load(live)["character"]
+    assert c["hp_max_reductions"] == [] and c["hp_current"] == 34 and "reduction of 10 ends" in out
+    # clear ends it early; nothing to clear is refused
+    state(live, "max-hp reduce 5 --source wraith", "max-hp clear")
+    c = load(live)["character"]
+    assert c["hp_max_reductions"] == [] and c["hp_current"] == 29  # healing does not come back
+    state(live, "max-hp clear", ok=11)
+    state(live, "max-hp reduce", ok=10)
+    # sidekick has its own; an effective maximum of 0 kills
+    state(live, "max-hp reduce 22 --who sidekick --source Life Drain")
+    assert "dead" in load(live)["sidekick"]["conditions"]
+    # the validator rejects malformed entries
+    led = load(live)
+    led["character"]["hp_max_reductions"] = [{"amount": 0, "source": "x"}]
+    assert any("hp_max_reductions[0]" in e for e in validate(led))
+
+
+def test_attunement_limit_is_three(camp):
+    save, live = camp
+    for name in ("Ring of Protection", "Cloak of Protection", "Wand of Magic Missiles"):
+        state(live, f'item-add \'{{"item": "{name}", "qty": 1, "attuned": true}}\'')
+    out = state(live, 'item-add \'{"item": "Amulet of Health", "qty": 1, "attuned": true}\'', ok=13)
+    assert "at most 3" in out.stdout + out.stderr and "Ring of Protection" in out.stdout + out.stderr
+    inv = load(live)["character"]["inventory"]
+    assert sum(1 for it in inv if it.get("attuned")) == 3 and not any(it["item"] == "Amulet of Health" for it in inv)
+    state(live, 'item-add \'{"item": "Amulet of Health", "qty": 1}\'')  # carried, not attuned: fine
+    for name in ("Boots of Elvenkind", "Gloves of Thievery", "Cape of the Mountebank"):  # sidekick's own 3
+        state(live, f'item-add --who sidekick \'{{"item": "{name}", "qty": 1, "attuned": true}}\'')
+
+
 def test_rest_rejects_unknown_patch_keys_and_combat(camp, tmp_path):
     save, live = camp
     bad = tmp_path / "bad.json"

@@ -23,7 +23,10 @@ A real, valid example:
 
 - `abilities` are raw scores (14), never modifiers.
 - `proficiency_bonus` = `2 + (level−1)//4`.
-- `0 ≤ hp_current ≤ hp_max`, death saves 0..3, exhaustion 0..6.
+- `0 ≤ hp_current ≤ hp_max`, death saves 0..3, exhaustion 0..6. `hp_max` is
+  the unreduced maximum; the tools cap HP at the effective maximum (halved at
+  exhaustion 4+, minus any `hp_max_reductions`, which a long rest clears).
+- At most 3 items with `"attuned": true` per creature.
 - Every pool is `{current, max, recharge}`.
 - `in_game_datetime` is ISO-8601 (`1492-03-01T08:00`) so rests and timed
   effects can be checked by machine.

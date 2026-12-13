@@ -52,7 +52,9 @@ python3 scripts/rest_tool.py apply live_<slug>.json --type short|long \
   the die. Mixed-die multiclass (`hit_dice.pools`): every entry needs its
   `die`, which picks the pool. `hit_dice_spent` / `slot_recovery` are short-rest only;
   `food_and_water` / `prepared_spells` long-rest only. Unknown keys → exit 12.
-- Long rest: HP to max, regain max(1, half of total) Hit Dice, recharge short/long
+- Long rest: exhaustion -1 with food and water and HP-maximum reductions end
+  first, then HP to the maximum that leaves (still halved at exhaustion 4+);
+  regain max(1, half of total) Hit Dice, recharge short/long
   pools, clear temp HP and death saves, exhaustion -1 with food and water,
   concentration ends unless maintained. With per-die pools, when spent dice
   exceed the regain across 2+ dice, the player picks: the plan asks, and apply
