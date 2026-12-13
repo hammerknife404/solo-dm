@@ -1,0 +1,69 @@
+# Solo DM Engine: D&D 5e (2014 / SRD 5.1)
+
+Build {VERSION}. Claude is your DM for a solo campaign. Every die is actually
+rolled in code, and the whole campaign lives in one save file that is checked
+on every write. HP, slots, Hit Dice, rests, level-ups, time and saves come
+from tools, never from Claude's memory.
+
+```
+claude-ai/     9 .skill files: upload these to claude.ai
+claude-code/   the same engine as a project folder for Claude Code
+```
+
+Pick one path.
+
+## A. claude.ai (browser or app)
+
+1. **Settings:** turn on code execution / file creation, and Skills.
+2. **Upload** every file in `claude-ai/` as a skill (Skills section of
+   Settings → Capabilities, or Customize → Skills, depending on your app
+   version). All 9 are required; they share one validator.
+3. **Create a Project** for the campaign. Add to its knowledge:
+   - the **SRD 5.1** (level-ups read class tables from it)
+   - your character sheet (PDF or export), if you have one
+   - optional: your own DM style notes as project instructions (tone,
+     pacing, how much detail). The engine handles rules, not voice.
+4. In a chat in that Project, say **"new campaign"** (or upload your
+   sheet and say **/importcharacter**). Claude asks the setup questions:
+   setting, tone, boundaries, milestone or XP, fixed or rolled HP.
+5. **Saving:** after `/checkpoint` or `/endsession`, Claude gives you
+   `ledger_<campaign>.json`. **Download it and replace the copy in the
+   Project knowledge.** That file *is* your campaign. If memory is on,
+   Claude also stores a hash-checked backup record.
+6. Next time, open a new chat in the Project and say **/startsession**.
+
+## B. Claude Code
+
+Needs Python 3.10+. Optional: `pip install jsonschema` (an extra layer of
+save validation).
+
+```bash
+cd claude-code
+claude
+```
+
+Then say **"new campaign"** or **/startsession**. Saves go to
+`campaigns/<slug>/`. Put the SRD 5.1 in the folder so level-ups can read the
+class tables. Here the skills hold copies of `engine/lib`; in the source
+repo they are symlinks.
+
+## Commands
+
+| Say | What happens |
+|---|---|
+| `/startsession` | load and verify the save, open a session |
+| (just play) | damage, healing, slots, items, coin, conditions and time are tracked for you |
+| `/rest short` / `/rest long` | interruption check, Hit Dice, recharges, the 24-hour rule |
+| `/levelup` | checks you've earned it, then HP, proficiency and resources (multiclass supported) |
+| `/checkpoint` | save mid-session |
+| `/endsession` | recap and close the session, final save |
+| `/importcharacter` | new sheet, or re-import after a level-up outside the game |
+| `/sudo ...` | DM override console, only when you type it explicitly |
+
+## Good to know
+
+- 2014 rules only: no 2024 PHB material (no Weapon Mastery, no Heroic
+  Inspiration).
+- If a tool refuses something, nothing was changed. Claude reports why.
+  That's the engine protecting your save, not a bug.
+- Never edit the save JSON by hand; use `/sudo` for corrections.
