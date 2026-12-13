@@ -23,7 +23,10 @@ Resources
   item-add JSON                           {"item":..,"qty":..,...}; id generated if absent
   coin +5gp -3sp ...                      refuses a negative balance (no auto change)
 Status
-  condition add|remove NAME               exhaustion +N|-N|N
+  condition add|remove NAME               exhaustion +N|-N|N (4+ halves the HP maximum)
+  max-hp reduce N --source TEXT           HP-maximum reduction until a long rest (Life Drain,
+                                          a vampire's bite); 0 effective max = dead
+  max-hp clear                            ends it early (greater restoration and the like)
   concentration SPELL | concentration clear   (clearing also ends that caster's concentration effects)
   inspiration on|off
 Timed effects                             (--who = caster/bearer, default character)
@@ -213,6 +216,7 @@ def op_damage(ledger, a, out):
     c["temp_hp"] = temp - absorbed
     rest = amount - absorbed
     hp = c["hp_current"]
+    mx = core.effective_hp_max(c)  # massive damage compares with the (reduced) maximum
     out.append(f"{a.who}: {amount} damage{note}" + (f"; temp HP absorbs {absorbed} ({temp}->{c['temp_hp']})" if absorbed else ""))
     if hp > 0 and amount > 0 and c.get("concentration") and rest < hp:
         out.append(f"{a.who}: CONCENTRATION CHECK on {c['concentration']!r}: CON save DC "
@@ -222,10 +226,10 @@ def op_damage(ledger, a, out):
     if hp > 0:
         overflow = rest - hp
         c["hp_current"] = max(0, hp - rest)
-        out.append(f"{a.who}: HP {hp}->{c['hp_current']}/{c['hp_max']}")
+        out.append(f"{a.who}: HP {hp}->{c['hp_current']}/{core.hp_max_text(c)}")
         if c["hp_current"] == 0:
-            if overflow >= c["hp_max"]:
-                _die(c, a.who, out, f"massive damage: {overflow} beyond 0 >= HP max {c['hp_max']}")
+            if overflow >= mx:
+                _die(c, a.who, out, f"massive damage: {overflow} beyond 0 >= HP max {mx}")
                 return
             add_condition(c, "unconscious")
             remove_condition(c, "stable")
@@ -235,8 +239,8 @@ def op_damage(ledger, a, out):
                 out.append(f"{a.who}: concentration on {c['concentration']!r} ends (unconscious)")
                 c["concentration"] = None
         return
-    if rest >= c["hp_max"]:
-        _die(c, a.who, out, f"massive damage at 0 HP: {rest} >= HP max {c['hp_max']}")
+    if rest >= mx:
+        _die(c, a.who, out, f"massive damage at 0 HP: {rest} >= HP max {mx}")
         return
     fails = 2 if a.crit else 1
     remove_condition(c, "stable")
@@ -267,8 +271,8 @@ def op_heal(ledger, a, out):
         raise fail(f"{a.who} is dead; healing does not apply (revival is a /sudo-level event)")
     n = num(a.amount, "heal")
     hp = c["hp_current"]
-    c["hp_current"] = min(c["hp_max"], hp + n)
-    out.append(f"{a.who}: healed {n}; HP {hp}->{c['hp_current']}/{c['hp_max']}")
+    c["hp_current"] = min(core.effective_hp_max(c), hp + n)
+    out.append(f"{a.who}: healed {n}; HP {hp}->{c['hp_current']}/{core.hp_max_text(c)}")
     if hp == 0 and c["hp_current"] > 0:
         remove_condition(c, "unconscious")
         remove_condition(c, "stable")
@@ -421,6 +425,44 @@ def op_exhaustion(ledger, a, out):
     out.append(f"{a.who}: exhaustion {old}->{new}")
     if new == 6:
         _die(c, a.who, out, "exhaustion level 6")
+        return
+    if old < 4 <= new:
+        out.append(f"{a.who}: exhaustion 4+ halves the HP maximum -> {core.hp_max_text(c)}")
+        clamp = core.clamp_hp(c, a.who)
+        if clamp:
+            out.append(clamp)
+    elif new < 4 <= old:
+        out.append(f"{a.who}: HP maximum back to {core.hp_max_text(c)} (healing does not come with it)")
+
+
+def op_max_hp(ledger, a, out):
+    """HP-maximum reduction until a long rest (Life Drain, a vampire's bite...)."""
+    c = actor(ledger, a.who)
+    if is_dead(c):
+        raise fail(f"{a.who} is dead")
+    reductions = c.setdefault("hp_max_reductions", [])
+    if a.action == "clear":  # greater restoration and the like end it early
+        if not reductions:
+            raise fail(f"{a.who} has no HP-maximum reduction to clear", E_NOTFOUND)
+        total = core.hp_max_reduction(c)
+        c["hp_max_reductions"] = []
+        out.append(f"{a.who}: HP-maximum reduction of {total} cleared -> max {core.hp_max_text(c)} "
+                   "(healing does not come with it)")
+        return
+    if a.amount is None:
+        raise fail("max-hp reduce needs an amount, e.g. 'max-hp reduce 7 --source Life Drain'", core.E_USAGE)
+    n = num(a.amount, "max-hp reduce")
+    if n < 1:
+        raise fail("max-hp reduce: amount must be at least 1", core.E_USAGE)
+    source = " ".join(a.source or []).strip() or "unspecified"
+    reductions.append({"amount": n, "source": source})
+    out.append(f"{a.who}: HP maximum reduced by {n} ({source}) until a long rest -> {core.hp_max_text(c)}")
+    if core.effective_hp_max(c) == 0:
+        _die(c, a.who, out, "HP maximum reduced to 0")
+        return
+    clamp = core.clamp_hp(c, a.who)
+    if clamp:
+        out.append(clamp)
 
 
 def op_concentration(ledger, a, out):
@@ -696,6 +738,8 @@ def build_parser() -> ArgParser:
     p("coin", op_coin, A("amounts", nargs="+"))
     p("condition", op_condition, A("action", choices=["add", "remove"]), A("name"))
     p("exhaustion", op_exhaustion, A("value"))
+    p("max-hp", op_max_hp, A("action", choices=["reduce", "clear"]), A("amount", nargs="?"),
+      A("--source", nargs="+"))
     p("concentration", op_concentration, A("spell", nargs="+"))
     p("effect", op_effect, A("action", choices=["add", "end"]), A("name", nargs="+"),
       A("--for", dest="for_"), A("--until"), A("--indefinite", action="store_true"),
@@ -733,7 +777,7 @@ def creature_block(c: dict, label: str) -> list[str]:
     cls_text = (" / ".join(f"{e.get('class')} {e.get('level')}" for e in classes if isinstance(e, dict))
                 if isinstance(classes, list) and len(classes) > 1 else (c.get("class") or ""))
     lines = [f"{label}: {c.get('name')} (Lvl {c.get('level')} {cls_text}) "
-             f"HP {c.get('hp_current')}/{c.get('hp_max')}" + (f" +{c['temp_hp']} temp" if c.get("temp_hp") else "")
+             f"HP {c.get('hp_current')}/{core.hp_max_text(c)}" + (f" +{c['temp_hp']} temp" if c.get("temp_hp") else "")
              + f" | AC {c.get('ac')} | HD {hd_text}"
              + f" | Exhaustion {c.get('exhaustion', 0)}"]
     lines.append(f"  Conditions: {', '.join(c.get('conditions') or []) or 'none'}"

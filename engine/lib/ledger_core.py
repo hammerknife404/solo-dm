@@ -348,8 +348,57 @@ def retro_hp(creature: dict, old_per: int, new_per: int, label: str) -> str | No
     new_max = max(levels, old_max + (new_per - old_per) * levels)
     new_cur, why = merge_hp(old_cur, old_max, new_max)
     creature["hp_max"], creature["hp_current"] = new_max, new_cur
-    return (f"{label}.hp_max: per-level {old_per:+d} -> {new_per:+d} x {levels} levels: "
+    note = (f"{label}.hp_max: per-level {old_per:+d} -> {new_per:+d} x {levels} levels: "
             f"{old_max} -> {new_max}; hp_current {old_cur} -> {new_cur} ({why})")
+    clamp = clamp_hp(creature, label)
+    return note + (f"; {clamp}" if clamp else "")
+
+
+# ---------------------------------------------------------------------------
+# effective HP maximum (exhaustion 4+, hp_max_reductions)
+# ---------------------------------------------------------------------------
+# hp_max is the unreduced maximum and only level-up, import and /sudo move it.
+# What caps healing and rest recovery is the effective maximum: halved
+# (rounded down, at least 1) at exhaustion 4+, then lowered by every
+# hp_max_reductions entry (Life Drain and the like; a long rest clears them).
+
+def hp_max_reduction(creature: dict) -> int:
+    return sum(r["amount"] for r in creature.get("hp_max_reductions") or []
+               if isinstance(r, dict) and isinstance(r.get("amount"), int)
+               and not isinstance(r.get("amount"), bool))
+
+
+def effective_hp_max(creature: dict) -> int:
+    mx = creature.get("hp_max")
+    if not isinstance(mx, (int, float)) or isinstance(mx, bool):
+        return 0
+    mx = int(mx)
+    exhaustion = creature.get("exhaustion") or 0
+    if isinstance(exhaustion, (int, float)) and exhaustion >= 4:
+        mx = max(1, mx // 2)
+    return max(0, mx - hp_max_reduction(creature))
+
+
+def hp_max_text(creature: dict) -> str:
+    """'34', or '10 (of 34: exhaustion 4, -7 reduced)' when the max is reduced."""
+    eff, mx = effective_hp_max(creature), creature.get("hp_max", "?")
+    if eff == mx or not isinstance(mx, (int, float)):
+        return str(mx)
+    why = []
+    if (creature.get("exhaustion") or 0) >= 4:
+        why.append(f"exhaustion {creature['exhaustion']}")
+    if hp_max_reduction(creature):
+        why.append(f"-{hp_max_reduction(creature)} reduced")
+    return f"{eff} (of {mx}: {', '.join(why)})"
+
+
+def clamp_hp(creature: dict, label: str) -> str | None:
+    """Lower hp_current to the effective maximum; returns a note when it moved."""
+    eff, cur = effective_hp_max(creature), creature.get("hp_current")
+    if isinstance(cur, (int, float)) and cur > eff:
+        creature["hp_current"] = eff
+        return f"{label}: HP {cur}->{eff} (effective max {hp_max_text(creature)})"
+    return None
 
 
 def derive_hp(creature: dict, method: str | None) -> dict:
@@ -644,7 +693,7 @@ def _creature_line(creature: dict | None, label: str) -> str | None:
     if not creature:
         return None
     return (f"{creature.get('name', label)} Lvl {creature.get('level', '?')} "
-            f"HP {creature.get('hp_current', '?')}/{creature.get('hp_max', '?')} "
+            f"HP {creature.get('hp_current', '?')}/{hp_max_text(creature)} "
             f"AC {creature.get('ac', '?')}")
 
 

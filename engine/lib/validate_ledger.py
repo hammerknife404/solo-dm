@@ -36,6 +36,7 @@ KNOWN_TOP_LEVEL_KEYS = REQUIRED_TOP | OPTIONAL_TOP
 KNOWN_CHARACTER_KEYS = {
     "name", "backstory_notes", "sheet_source", "rules_edition", "class", "subclass", "species",
     "background", "level", "advancement", "xp_mode", "hp_current", "hp_max", "hp_bonus_per_level",
+    "hp_max_reductions",
     "temp_hp", "ac", "conditions", "exhaustion", "inspiration", "concentration",
     "death_saves", "abilities", "proficiency_bonus", "saving_throws", "skills",
     "proficiencies", "expertise", "feats", "features", "passive_perception",
@@ -119,6 +120,33 @@ def _check_hp_and_death(creature: dict, label: str, errors: list[str]) -> None:
     exhaustion = creature.get("exhaustion")
     if exhaustion is not None and (not _is_num(exhaustion) or not 0 <= exhaustion <= 6):
         errors.append(f"$.{label}.exhaustion: expected 0..6 (2014 exhaustion track)")
+    reductions = creature.get("hp_max_reductions")
+    if reductions is not None:
+        if not isinstance(reductions, list):
+            errors.append(f"$.{label}.hp_max_reductions: expected array")
+        else:
+            for i, entry in enumerate(reductions):
+                if (not isinstance(entry, dict) or not _is_int(entry.get("amount"))
+                        or entry["amount"] < 1 or not isinstance(entry.get("source"), str)):
+                    errors.append(f"$.{label}.hp_max_reductions[{i}]: expected "
+                                  "{\"amount\": integer >= 1, \"source\": text}")
+    _check_attunement(creature, label, errors)
+
+
+MAX_ATTUNED = 3  # SRD 5.1: no more than three magic items at a time
+
+
+def _check_attunement(creature: dict, label: str, errors: list[str]) -> None:
+    inventory = creature.get("inventory")
+    attuned = [str(it.get("item") or it.get("id")) for it in inventory or []
+               if isinstance(it, dict) and it.get("attuned") is True] if isinstance(inventory, list) else []
+    if len(attuned) > MAX_ATTUNED:
+        errors.append(f"$.{label}.inventory: {len(attuned)} attuned items ({', '.join(attuned)}); "
+                      f"a creature can be attuned to at most {MAX_ATTUNED} (SRD 5.1). End one first.")
+    att = creature.get("attunement")
+    ids = att.get("item_ids") if isinstance(att, dict) else None
+    if isinstance(ids, list) and len(ids) > MAX_ATTUNED:
+        errors.append(f"$.{label}.attunement.item_ids: {len(ids)} entries; at most {MAX_ATTUNED} (SRD 5.1)")
 
 
 def hit_die_targets(classes: Any) -> dict[str, int] | None:

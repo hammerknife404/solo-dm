@@ -20,8 +20,9 @@ flowchart LR
 Damage (temp HP first, resistances, crits at 0 HP), healing, temp HP (the
 higher pool stays unless you choose the new one), death saves,
 spell slots and class resources, ammunition and consumables, loot, coin (with
-change-making), conditions, exhaustion, concentration (with the DC on
-damage), time, and combat start, turn order and end. Milestones and XP too.
+change-making), conditions, exhaustion (level 4 halves your HP maximum),
+HP-maximum drains such as a wight's Life Drain (until a long rest), magic-item
+attunement (three at most), concentration (with the DC on damage), time, and combat start, turn order and end. Milestones and XP too.
 
 In a fight, each round is 6 seconds on the in-game clock, so a 1-minute
 spell lasts exactly 10 rounds. When the fight ends Claude saves with

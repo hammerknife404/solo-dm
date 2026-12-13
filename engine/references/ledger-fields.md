@@ -34,6 +34,14 @@ Full shape: `ledger-schema.json`. Worked example: `example-ledger.json`
   pools and keep spent dice per die.
 - `0 <= hp_current <= hp_max`, `temp_hp >= 0`, death saves 0..3, exhaustion
   0..6 -- for character and sidekick alike.
+- Effective HP maximum: `hp_max` stays the unreduced value. Exhaustion 4+
+  halves it (rounded down, min 1), then `hp_max_reductions`
+  (`[{amount, source}]`, written by state `max-hp`, cleared by a long rest)
+  are subtracted. heal, rests, level-up and import cap `hp_current` there; an
+  effective maximum of 0 from a reduction is death. The validator checks only
+  `hp_current <= hp_max`, so saves from before this rule still load.
+- Attunement: at most 3 inventory items with `attuned: true` per creature
+  (and at most 3 `attunement.item_ids`); the validator refuses a 4th.
 - `hp_bonus_per_level` (int >= 0, default 0): max HP per level beyond Hit Die
   + CON (Dwarven Toughness, Tough, Draconic Resilience). HP per level = CON
   modifier + this. /levelup adds it to every gain; a change to either one

@@ -653,6 +653,19 @@
           "minimum": 0,
           "description": "Extra max HP per level on top of Hit Die + CON (Dwarven Toughness 1, Tough 2). Used by /levelup; a change applies to every level held."
         },
+        "hp_max_reductions": {
+          "type": "array",
+          "description": "HP-maximum reductions that last until a long rest (Life Drain, a vampire's bite). hp_max stays the unreduced value; tools cap HP at the effective maximum (halved at exhaustion 4+, minus these). Written by state_tool 'max-hp', cleared by a long rest.",
+          "items": {
+            "type": "object",
+            "required": ["amount", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "amount": {"type": "integer", "minimum": 1},
+              "source": {"type": "string"}
+            }
+          }
+        },
         "temp_hp": {
           "type": "number",
           "minimum": 0
@@ -1065,6 +1078,19 @@
           "type": "integer",
           "minimum": 0,
           "description": "Extra max HP per level on top of Hit Die + CON (Dwarven Toughness 1, Tough 2). Used by /levelup; a change applies to every level held."
+        },
+        "hp_max_reductions": {
+          "type": "array",
+          "description": "HP-maximum reductions that last until a long rest (Life Drain, a vampire's bite). hp_max stays the unreduced value; tools cap HP at the effective maximum (halved at exhaustion 4+, minus these). Written by state_tool 'max-hp', cleared by a long rest.",
+          "items": {
+            "type": "object",
+            "required": ["amount", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "amount": {"type": "integer", "minimum": 1},
+              "source": {"type": "string"}
+            }
+          }
         },
         "temp_hp": {
           "type": "number",
