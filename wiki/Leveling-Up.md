@@ -51,6 +51,19 @@ fresh). Feature levels (ASI, Extra Attack, subclass) follow the **class**
 level. Prerequisites (13+ in the primary abilities) and multiclass spell slots
 are the DM's lookup.
 
+## Sidekick
+
+The sidekick levels when you do: one apply per level, never above yours. It
+uses your campaign's HP method. Its PB rises at 5/9/13/17, and every attack
+bonus and DC is restated then.
+
+Its class tables (Expert, Spellcaster, Warrior) come from *Tasha's Cauldron
+of Everything*. That book isn't open content, so the engine ships none of it.
+Add your own copy as `rules-local/sidekicks.md` (Claude Code) or
+`sidekicks.md` in Project knowledge (claude.ai). Without it, Claude won't
+level the sidekick from memory. Details:
+[`engine/references/sidekicks.md`](https://github.com/hammerknife404/solo-dm/blob/main/engine/references/sidekicks.md).
+
 ## Leveled outside the game?
 
 Leveled on D&D Beyond? Re-import the sheet instead; see

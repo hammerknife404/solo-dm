@@ -22,7 +22,7 @@ The sheet can't answer these, so Claude asks once:
 | Policies | death, captivity, betrayal, horror |
 | Boundaries | fade to black, prohibited, ask first |
 | Narration | detail level, exploration granularity, travel compression, grid or no grid, **roll mode** (engine rolls everything, or you roll your own) |
-| Extras | house rules, optional sidekick, starting NPCs |
+| Extras | house rules, optional sidekick (needs your Tasha's copy; see [Leveling Up](Leveling-Up#sidekick)), starting NPCs |
 
 ## The advancement contract
 

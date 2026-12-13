@@ -520,6 +520,21 @@ def test_levelup_xp_requires_new_threshold(tmp_path):
     tool("levelup", "levelup_tool.py", "trigger", live, "--to", "6", ok=4)
 
 
+def test_sidekick_rules_source_stays_local(camp):
+    """Tasha's sidekick classes are not open content: the repo points at a
+    git-ignored local copy and never ships one."""
+    _, live = camp
+    out = tool("levelup", "levelup_tool.py", "plan", live, "--actor", "sidekick", "--to", "4").stdout
+    assert "rules-local/sidekicks.md" in out and "never from memory" in out
+    assert "sidekick class: Warrior" in out
+    if shutil.which("git") and (ROOT / ".git").exists():
+        ignored = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", "rules-local/sidekicks.md"])
+        assert ignored.returncode == 0, "rules-local/ must stay git-ignored"
+        kept = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", "rules-local/README.md"])
+        assert kept.returncode == 1, "rules-local/README.md must stay tracked"
+    assert (ROOT / "engine" / "references" / "sidekicks.md").is_file()
+
+
 def test_levelup_sidekick(camp, tmp_path):
     save, live = camp
     patch = tmp_path / "sk.json"
