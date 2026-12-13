@@ -174,6 +174,108 @@ def test_state_time_requires_iso_and_expires_effects(camp):
     state(live, "time set 1492-02-01T00:00", ok=12)  # backwards
 
 
+def effects(live):
+    return {e["name"]: e for e in load(live)["timed_effects"]}
+
+
+def test_effect_add_links_concentration_and_temp_hp(camp):
+    save, live = camp
+    state(live, "effect add False Life --for 1h --temp-hp 6", "effect add Bless --for 1m --concentration")
+    led = load(live)
+    assert led["character"]["temp_hp"] == 6 and led["character"]["concentration"] == "Bless"
+    assert effects(live)["Bless"]["expires_at"] == "1492-03-01T08:01"
+    assert effects(live)["False Life"]["temp_hp_active"] is True
+    state(live, "damage 5")
+    out = state(live, "time +1h").stdout
+    assert "EXPIRED: Bless (character)" in out and "EXPIRED: False Life (character)" in out
+    led = load(live)
+    assert led["character"]["concentration"] is None
+    assert led["character"]["temp_hp"] == 0 and led["timed_effects"] == []
+
+
+def test_effect_expiry_keeps_temp_hp_it_does_not_own(camp):
+    save, live = camp
+    state(live, "effect add False Life --for 1h --temp-hp 4", "temp 9")  # replaced by a bigger grant
+    assert effects(live)["False Life"]["temp_hp_active"] is False
+    state(live, "time +1h")
+    assert load(live)["character"]["temp_hp"] == 9
+    # a smaller grant never takes over
+    state(live, "effect add False Life --for 1h --temp-hp 5")
+    assert load(live)["character"]["temp_hp"] == 9 and effects(live)["False Life"]["temp_hp_active"] is False
+    # depleted temp HP releases the grant: a later 'temp' survives expiry
+    state(live, "effect end False Life", "effect add False Life --for 1h --temp-hp 12", "damage 12", "temp 3")
+    state(live, "time +1h")
+    assert load(live)["character"]["temp_hp"] == 3
+
+
+def test_losing_concentration_ends_the_effect(camp):
+    save, live = camp
+    state(live, "effect add Bless --for 1m --concentration", "effect add Mage Armor --for 8h")
+    out = state(live, "concentration clear").stdout
+    assert "ENDED (concentration lost): Bless (character)" in out
+    assert list(effects(live)) == ["Mage Armor"]
+    # a new concentration spell ends the old one
+    state(live, "effect add Bless --for 1m --concentration")
+    out = state(live, "effect add Hunter's Mark --for 1h --concentration").stdout
+    assert "ENDED (concentration lost): Bless" in out
+    assert load(live)["character"]["concentration"] == "Hunter's Mark"
+    # dropping to 0 HP ends it; non-concentration effects stay
+    state(live, "damage 40")
+    assert list(effects(live)) == ["Mage Armor"] and load(live)["character"]["concentration"] is None
+    state(live, "effect add Bless --for 1m --concentration", ok=12)  # at 0 HP
+
+
+def test_effect_end_refresh_and_guards(camp):
+    save, live = camp
+    state(live, "effect add Bless --for 1m --concentration")
+    state(live, "time +1m", "effect add Bless --for 1m --concentration")  # Bless expired, recast is new
+    out = state(live, "effect add Bless --for 1m --concentration").stdout
+    assert "REFRESHED: Bless" in out and load(live)["character"]["concentration"] == "Bless"
+    assert len(load(live)["timed_effects"]) == 1
+    out = state(live, "effect end Bless").stdout
+    assert "ENDED: Bless" in out and load(live)["character"]["concentration"] is None
+    state(live, "effect end Bless", ok=11)
+    state(live, "effect add Bless", ok=10)  # no duration given
+    state(live, "effect add Bless --for 1m --indefinite", ok=10)
+    state(live, "effect add Bless --until 1492-03-01T07:00", ok=12)  # already over
+    state(live, "effect add Bless --for 1m --who sidekick --concentration")
+    assert load(live)["sidekick"]["concentration"] == "Bless"
+    state(live, "effect add Alarm --indefinite --note warded door")
+    assert effects(live)["Alarm"]["expires_at"] is None
+    state(live, "time +2d")
+    assert "Alarm" in effects(live)
+    # legacy entries without 'who' can still be ended by name
+    led = load(live)
+    led["timed_effects"].append({"name": "Old Ward", "duration": "until dawn"})
+    core.write_atomic(led, live)
+    state(live, "effect end Old Ward")
+
+
+def test_long_rest_releases_effect_temp_hp(camp):
+    save, live = camp
+    state(live, "effect add Long Ward --for 1d --temp-hp 5", "time set 1492-03-01T20:00")
+    rest(live, "long", "1492-03-02T04:00")
+    assert effects(live)["Long Ward"]["temp_hp_active"] is False  # rest zeroed it
+    state(live, "temp 2", "time +4h")  # Long Ward expires; the new 2 is not its to take
+    assert load(live)["character"]["temp_hp"] == 2 and "Long Ward" not in effects(live)
+
+
+def test_validator_checks_linked_effects(camp):
+    save, live = camp
+    led = load(live)
+    led["timed_effects"] = [{"name": "Bless", "who": "character", "concentration": True},
+                            {"name": "Bane", "who": "character", "concentration": True},
+                            {"name": "X", "who": "familiar"},
+                            {"name": "Y", "who": "character", "temp_hp": -1, "expires_at": "soon"},
+                            {"name": "free-form, no who", "expires_at": "dawn"}]
+    errors = validate(led)
+    assert any("one concentration effect" in e for e in errors)
+    assert any("timed_effects[2].who" in e for e in errors)
+    assert any("timed_effects[3].temp_hp" in e for e in errors)
+    assert any("timed_effects[3].expires_at" in e for e in errors)
+    assert not any("timed_effects[4]" in e for e in errors)
+
+
 def test_blind_pool_values_come_from_a_roll_file(camp, tmp_path):
     save, live = camp
     roll = tmp_path / "pool.json"

@@ -23,8 +23,17 @@ Resources
   coin +5gp -3sp ...                      refuses a negative balance (no auto change)
 Status
   condition add|remove NAME               exhaustion +N|-N|N
-  concentration SPELL | concentration clear
+  concentration SPELL | concentration clear   (clearing also ends that caster's concentration effects)
   inspiration on|off
+Timed effects                             (--who = caster/bearer, default character)
+  effect add NAME --for 1m|10m|1h|8h|1d | --until ISO | --indefinite
+             [--concentration] [--temp-hp N] [--note TEXT]
+                                          --concentration: sets who's concentration; losing it
+                                          (failed save, new spell, 0 HP) ends the effect, and the
+                                          effect expiring ends the concentration. --temp-hp: grants
+                                          temp HP (max rule); expiry removes what is left of it.
+                                          Re-adding the same NAME for the same who refreshes it.
+  effect end NAME                         dispelled / dismissed early; same cleanup as expiry
 Clock / combat
   time +1h30m | time +2d | time set ISO   ISO in_game_datetime only; expires timed_effects
                                           whose expires_at has passed (reports them)
@@ -122,6 +131,13 @@ def parse_duration(text: str) -> timedelta:
         total += {"d": timedelta(days=int(amount)), "h": timedelta(hours=int(amount)),
                   "m": timedelta(minutes=int(amount))}[unit]
     return total
+
+
+def clock_text(ledger: dict, dt: datetime) -> str:
+    """Format dt the way the campaign clock is written (naive stays naive)."""
+    original = str(ledger.get("in_game_datetime") or "").strip().replace("Z", "+00:00")
+    naive = datetime.fromisoformat(original).tzinfo is None
+    return (dt.replace(tzinfo=None) if naive else dt).isoformat(timespec="minutes")
 
 
 def find_item(inv: list, key: str) -> int:
@@ -239,6 +255,8 @@ def op_temp(ledger, a, out):
     n = num(a.amount, "temp")
     old = c.get("temp_hp", 0)
     c["temp_hp"] = max(old, n)
+    if n > old:
+        core.release_temp_hp_grants(ledger, a.who)
     out.append(f"{a.who}: temp HP {old}->{c['temp_hp']}" + (" (kept higher; temp HP never stacks)" if n < old else ""))
 
 
@@ -406,12 +424,79 @@ def op_time(ledger, a, out):
             raise fail(f"in_game_datetime {ledger.get('in_game_datetime')!r} is not ISO-8601; "
                        "'time set <ISO>' once to put the campaign on a machine clock")
         new = cur + parse_duration(a.first)
-        original = ledger["in_game_datetime"].strip().replace("Z", "+00:00")
-        naive = datetime.fromisoformat(original).tzinfo is None
-        text = (new.replace(tzinfo=None) if naive else new).isoformat(timespec="minutes")
+        text = clock_text(ledger, new)
     out.append(f"time: {ledger.get('in_game_datetime')} -> {text}")
     ledger["in_game_datetime"] = text
     out += core.expire_timed_effects(ledger, new)
+
+
+def op_effect(ledger, a, out):
+    name = " ".join(a.name).strip()
+    if not name:
+        raise fail("effect needs a NAME", core.E_USAGE)
+    effects = ledger.setdefault("timed_effects", [])
+    mine = lambda e: (isinstance(e, dict) and e.get("who") == a.who  # noqa: E731
+                      and str(e.get("name", "")).casefold() == name.casefold())
+    if a.action == "end":
+        mine = lambda e: (isinstance(e, dict) and e.get("who") in (a.who, None)  # noqa: E731
+                          and str(e.get("name") or e.get("effect") or "").casefold() == name.casefold())
+        if not any(mine(e) for e in effects):
+            have = ", ".join(core.effect_label(e) for e in effects) or "none"
+            raise fail(f"no timed effect {name!r} on {a.who}. Active: {have}", E_NOTFOUND)
+        out += core.end_timed_effects(ledger, mine, "ENDED")
+        return
+    c = actor(ledger, a.who)
+    if is_dead(c):
+        raise fail(f"{a.who} is dead")
+    picked = [x for x in (a.for_, a.until, a.indefinite or None) if x]
+    if len(picked) != 1:
+        raise fail("effect add needs exactly one of --for DURATION, --until ISO, --indefinite", core.E_USAGE)
+    now = core.parse_ts(ledger.get("in_game_datetime"))
+    if a.indefinite:
+        expires = None
+    else:
+        if now is None:
+            raise fail(f"in_game_datetime {ledger.get('in_game_datetime')!r} is not ISO-8601; "
+                       "'time set <ISO>' first, or use --indefinite", core.E_USAGE)
+        if a.for_:
+            end = now + parse_duration(a.for_)
+        else:
+            end = core.parse_ts(a.until)
+            if end is None:
+                raise fail(f"--until {a.until!r} is not ISO-8601", core.E_USAGE)
+        if end <= now:
+            raise fail(f"effect would expire at or before now ({ledger['in_game_datetime']})")
+        expires = clock_text(ledger, end)
+    if a.concentration and c["hp_current"] == 0:
+        raise fail(f"{a.who} is at 0 HP and cannot concentrate")
+    temp = num(a.temp_hp, "temp-hp") if a.temp_hp is not None else 0
+
+    if any(mine(e) for e in effects):  # recast: replace, freeing what the old one held
+        out += core.end_timed_effects(ledger, mine, "REFRESHED", keep_concentration=a.concentration)
+    eff = {"name": name, "who": a.who, "started_at": ledger.get("in_game_datetime"), "expires_at": expires}
+    if a.concentration:
+        old = c.get("concentration")
+        c["concentration"] = name
+        eff["concentration"] = True
+        if old and old.casefold() != name.casefold():
+            out.append(f"{a.who}: concentration moves from {old!r} to {name!r}")
+        else:
+            out.append(f"{a.who}: concentrating on {name!r}")
+    if temp:
+        cur = c.get("temp_hp", 0)
+        eff["temp_hp"] = temp
+        if temp >= cur:
+            core.release_temp_hp_grants(ledger, a.who)
+            c["temp_hp"] = temp
+            eff["temp_hp_active"] = True
+            out.append(f"{a.who}: temp HP {cur}->{temp} (from {name})")
+        else:
+            eff["temp_hp_active"] = False
+            out.append(f"{a.who}: temp HP stays {cur} (higher than {name}'s {temp}; temp HP never stacks)")
+    if a.note:
+        eff["note"] = " ".join(a.note)
+    ledger["timed_effects"].append(eff)
+    out.append(f"effect: {core.effect_label(eff)} until {expires or 'ended by hand (effect end)'}")
 
 
 def _json_list(text):
@@ -564,6 +649,9 @@ def build_parser() -> ArgParser:
     p("condition", op_condition, A("action", choices=["add", "remove"]), A("name"))
     p("exhaustion", op_exhaustion, A("value"))
     p("concentration", op_concentration, A("spell", nargs="+"))
+    p("effect", op_effect, A("action", choices=["add", "end"]), A("name", nargs="+"),
+      A("--for", dest="for_"), A("--until"), A("--indefinite", action="store_true"),
+      A("--concentration", action="store_true"), A("--temp-hp", dest="temp_hp"), A("--note", nargs="+"))
     p("inspiration", op_inspiration, A("state", choices=["on", "off"]), who=False)
     p("time", op_time, A("first"), A("rest", nargs="*"), who=False)
     p("combat", op_combat, A("action", choices=["start", "end", "next", "round", "order"]),
@@ -634,7 +722,13 @@ def cmd_show(ledger: dict, as_json: bool) -> int:
         order = ", ".join(str(e.get("name", e)) for e in cs.get("initiative_order") or [])
         lines.append(f"COMBAT: round {cs.get('round')} | order: {order or '-'}")
     for eff in ledger.get("timed_effects") or []:
-        lines.append(f"Timed: {eff.get('name') or eff.get('effect')} (until {eff.get('expires_at') or eff.get('duration') or '?'})")
+        if not isinstance(eff, dict):
+            continue
+        tags = [t for t, on in (("concentration", eff.get("concentration")),
+                                (f"{eff.get('temp_hp')} temp HP", eff.get("temp_hp_active"))) if on]
+        lines.append(f"Timed: {core.effect_label(eff)} (until "
+                     f"{eff.get('expires_at') or eff.get('duration') or 'ended by hand'})"
+                     + (f" [{', '.join(tags)}]" if tags else ""))
     for clk in ledger.get("clocks_and_threats") or []:
         lines.append(f"Clock: {clk.get('name')} {clk.get('value', clk.get('status', ''))}"
                      + (f"/{clk['max']}" if clk.get("max") else ""))
@@ -680,6 +774,7 @@ def main() -> int:
             raise fail(f"cannot parse op {raw!r}: {exc}", core.E_USAGE) from None
         try:
             args.fn(work, args, report)
+            report += core.reconcile_timed_effects(work)
         except OpError as exc:
             raise OpError(exc.code, f"op {raw!r} refused: {exc}\nNOTHING WRITTEN (ops are all-or-nothing).") from None
     core.write_or_raise(work, live)

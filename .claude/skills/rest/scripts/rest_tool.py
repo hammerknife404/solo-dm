@@ -410,6 +410,7 @@ def cmd_apply(args) -> int:
         end_dt = core.parse_ts(args.end_time)
         if end_dt is not None:
             diffs += core.expire_timed_effects(ledger, end_dt)
+    diffs += core.reconcile_timed_effects(ledger)
 
     core.write_or_raise(ledger, live)
     print(f"=== REST APPLIED ({args.type}) ===")

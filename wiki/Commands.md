@@ -17,7 +17,9 @@
 |---|---|
 | "I drink a healing potion" | roll 2d4+2 → `heal`, `item potion-healing -1` |
 | "We buy rope, 1gp" | `coin -1gp` |
-| "I cast Hunter's Mark" | `spend spell_slots.1`, `concentration Hunter's Mark` |
+| "I cast Hunter's Mark" | `spend spell_slots.1`, `effect add Hunter's Mark --for 1h --concentration` |
+| "I read the False Life scroll" | `item scroll-false-life -1`, roll 1d4+4 → `effect add False Life --for 1h --temp-hp 7` |
+| "The mage dispels my Bless" | `effect end Bless` |
 | "We camp for the night" | `/rest long` |
 | "Wait, I had 22 HP, not 11" | `/sudo set character.hp_current 22` (asks why) |
 
