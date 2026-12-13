@@ -6,11 +6,15 @@ Get `solo-dm-engine-<version>.zip` from
 ```
 solo-dm-engine/
   START-HERE.md
-  claude-ai/      9 .skill files
-  claude-code/    project folder
+  DM-STYLE-TEMPLATE.md   DM voice, tone and difficulty: copy and edit
+  LICENSE
+  claude-ai/             9 .skill files
+  claude-code/           project folder
 ```
 
-Pick one path.
+Pick one path. **Claude Code is recommended**: saves are written for you.
+claude.ai needs no terminal, but you put the save file back by hand after
+every save.
 
 ## claude.ai (browser, desktop or mobile app)
 
@@ -22,7 +26,8 @@ Pick one path.
 3. **Create a Project** for the campaign. Add to its knowledge:
    - the **SRD 5.1** (level-ups read class tables from it)
    - your character sheet, if you have one
-   - optional: DM style notes in the Project instructions
+   - optional: `DM-STYLE-TEMPLATE.md`, pasted into the Project instructions
+     and edited
 4. Start a chat in the Project: **"new campaign"**. See
    [Starting a Campaign](Starting-a-Campaign).
 
@@ -41,7 +46,9 @@ claude
 ```
 
 The skills load automatically from `.claude/skills/`. Put the SRD in the folder
-and say **"new campaign"**. Saves go to `campaigns/<slug>/`. Commit them with
+and say **"new campaign"**. For your own DM style, copy `DM-STYLE-TEMPLATE.md`
+to `CLAUDE.local.md` and edit it; Claude Code loads it alongside `CLAUDE.md`,
+and git ignores it. Saves go to `campaigns/<slug>/`. Commit them with
 git if you like; the live file is git-ignored.
 
 ## Upgrading

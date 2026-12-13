@@ -6,11 +6,14 @@ on every write. HP, slots, Hit Dice, rests, level-ups, time and saves come
 from tools, never from Claude's memory.
 
 ```
-claude-ai/     9 .skill files: upload these to claude.ai
-claude-code/   the same engine as a project folder for Claude Code
+claude-ai/              9 .skill files: upload these to claude.ai
+claude-code/            the same engine as a project folder for Claude Code
+DM-STYLE-TEMPLATE.md    Claude's DM voice, tone and difficulty: copy and edit
 ```
 
-Pick one path. Full guide: https://github.com/hammerknife404/solo-dm/wiki
+Pick one path. **Claude Code is the recommended one**: saves are written for
+you. claude.ai needs no terminal, but you download and replace the save file
+by hand after every save. Full guide: https://github.com/hammerknife404/solo-dm/wiki
 
 ## A. claude.ai (browser or app)
 
@@ -21,8 +24,9 @@ Pick one path. Full guide: https://github.com/hammerknife404/solo-dm/wiki
 3. **Create a Project** for the campaign. Add to its knowledge:
    - the **SRD 5.1** (level-ups read class tables from it)
    - your character sheet (PDF or export), if you have one
-   - optional: your own DM style notes as project instructions (tone,
-     pacing, how much detail). The engine handles rules, not voice.
+   - optional: paste `DM-STYLE-TEMPLATE.md` into the Project instructions
+     and edit it (tone, pacing, lethality). The engine handles rules, not
+     voice.
 4. In a chat in that Project, say **"new campaign"** (or upload your
    sheet and say **/importcharacter**). Claude asks the setup questions:
    setting, tone, boundaries, milestone or XP, fixed or rolled HP.
@@ -44,8 +48,10 @@ claude
 
 Then say **"new campaign"** or **/startsession**. Saves go to
 `campaigns/<slug>/`. Put the SRD 5.1 in the folder so level-ups can read the
-class tables. Here the skills hold copies of `engine/lib`; in the source
-repo they are symlinks.
+class tables. For your own DM style, copy `DM-STYLE-TEMPLATE.md` to
+`claude-code/CLAUDE.local.md` and edit it (Claude Code loads it with
+`CLAUDE.md`; it is git-ignored). Here the skills hold copies of `engine/lib`;
+in the source repo they are symlinks.
 
 ## Commands
 

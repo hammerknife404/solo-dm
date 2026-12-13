@@ -4,3 +4,6 @@ __pycache__/
 dist/
 *.tmp
 campaigns/*/live_*.json
+
+# personal DM style (copy of DM-STYLE-TEMPLATE.md)
+CLAUDE.local.md
