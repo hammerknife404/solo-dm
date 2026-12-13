@@ -43,8 +43,10 @@ levels then follow that CLASS's level. A new class needs its prerequisites
 
 ## 3. Patch from the rules source, not memory
 
-Read the class table (SRD file in project knowledge; the approved sidekick
-source for sidekicks). Mandatory: `proficiency_bonus`, `features`, and for the
+Read the class table, never recall it: Claude Code, `srd/01-races-and-classes.md`
+(`grep -n '^# <Class>'`, then read that section only -- the file is ~48k est.
+tokens); claude.ai, `srd-core-rules-and-classes.md` in Project knowledge.
+Sidekick classes are not in the SRD: use the approved sidekick source. Mandatory: `proficiency_bonus`, `features`, and for the
 character `saving_throws`, `skills`; for a sidekick at 5/9/13/17 also
 `attacks` with every bonus and DC raised. Restate unchanged values.
 
