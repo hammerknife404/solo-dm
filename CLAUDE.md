@@ -53,8 +53,9 @@ campaigns/<slug>/memory_<slug>.md     memory record (--memory-out)
 - `engine/references/migration.md` -- 2.0.0 and legacy migration
 - `engine/references/ledger-schema.json`, `example-ledger.json`
 
-Campaign doctrine (tone, pacing, state-display format) lives in the engine doc
-and project instructions, which are not in this repo.
+Campaign doctrine (tone, pacing, state-display format) lives in the player's
+project instructions or `CLAUDE.local.md` (git-ignored); `DM-STYLE-TEMPLATE.md`
+is the starting point.
 
 ## Maintaining
 

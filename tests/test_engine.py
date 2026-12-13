@@ -697,7 +697,8 @@ def test_share_bundle(tmp_path):
         assert "Build v9.9.9 (" in zf.read("solo-dm-engine/START-HERE.md").decode()
         assert zf.testzip() is None
         assert not any((i.external_attr >> 16) & 0o170000 == 0o120000 for i in zf.infolist())  # no symlinks
-    assert "solo-dm-engine/START-HERE.md" in names
+    assert {"solo-dm-engine/START-HERE.md", "solo-dm-engine/DM-STYLE-TEMPLATE.md",
+            "solo-dm-engine/LICENSE"} <= set(names)
     assert len([n for n in names if n.startswith("solo-dm-engine/claude-ai/") and n.endswith(".skill")]) == 9
     proj = "solo-dm-engine/claude-code/"
     assert proj + "CLAUDE.md" in names and proj + ".claude/skills/rest/scripts/ledger_core.py" in names
