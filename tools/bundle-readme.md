@@ -29,7 +29,9 @@ by hand after every save. Full guide: https://github.com/hammerknife404/solo-dm/
      voice.
 4. In a chat in that Project, say **"new campaign"** (or upload your
    sheet and say **/importcharacter**). Claude asks the setup questions:
-   setting, tone, boundaries, milestone or XP, fixed or rolled HP.
+   setting, tone, boundaries, milestone or XP, fixed or rolled HP. To skip
+   setup, add the 3 files in `claude-ai/starter/` to the Project knowledge
+   and say **"start the starter campaign"**.
 5. **Saving:** after `/checkpoint` or `/endsession`, Claude gives you
    `ledger_<campaign>.json`. **Download it and replace the copy in the
    Project knowledge.** That file *is* your campaign. If memory is on,
@@ -46,7 +48,8 @@ cd claude-code
 claude
 ```
 
-Then say **"new campaign"** or **/startsession**. Saves go to
+Then say **"new campaign"**, **"start the starter campaign"** (a ready
+level 1 character, see `claude-code/starter/README.md`), or **/startsession**. Saves go to
 `campaigns/<slug>/`. Put the SRD 5.1 in the folder so level-ups can read the
 class tables. For your own DM style, copy `DM-STYLE-TEMPLATE.md` to
 `claude-code/CLAUDE.local.md` and edit it (Claude Code loads it with
