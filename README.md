@@ -10,6 +10,7 @@ engine/lib/               ledger_core.py, validate_ledger.py  (single source)
 engine/references/        schema, model, fields, persistence, migration, example ledger
 tests/                    end-to-end tests: python3 -m pytest -q tests/
 tools/package_skills.py   builds dist/*.skill for claude.ai upload
+tools/build_bundle.py     builds dist/solo-dm-engine-<ver>.zip to share (both paths)
 campaigns/<slug>/         ledger_<slug>.json (save), live_<slug>.json (live)
 ```
 

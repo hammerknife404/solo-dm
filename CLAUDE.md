@@ -61,3 +61,4 @@ and project instructions, which are not in this repo.
 - Edit shared code in `engine/lib/`; skills symlink to it.
 - `python3 -m pytest -q tests/` before committing.
 - `python3 tools/package_skills.py` builds `dist/*.skill` for claude.ai upload.
+- `python3 tools/build_bundle.py` builds one shareable zip (skills + project).

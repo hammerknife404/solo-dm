@@ -633,3 +633,20 @@ def test_packaged_skills_are_self_contained(tmp_path):
                            str(ROOT / "engine" / "references" / "example-ledger.json"), "show"],
                           capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
+
+
+def test_share_bundle(tmp_path):
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build_bundle.py"), "--out", str(tmp_path)],
+                   check=True, capture_output=True)
+    (bundle,) = tmp_path.glob("solo-dm-engine-*.zip")
+    with zipfile.ZipFile(bundle) as zf:
+        names = zf.namelist()
+        assert zf.testzip() is None
+        assert not any((i.external_attr >> 16) & 0o170000 == 0o120000 for i in zf.infolist())  # no symlinks
+    assert "solo-dm-engine/START-HERE.md" in names
+    assert len([n for n in names if n.startswith("solo-dm-engine/claude-ai/") and n.endswith(".skill")]) == 9
+    proj = "solo-dm-engine/claude-code/"
+    assert proj + "CLAUDE.md" in names and proj + ".claude/skills/rest/scripts/ledger_core.py" in names
+    assert proj + ".claude/skills/rest/references/ledger-schema.json" in names
+    assert not any("live_" in n or "/dist/" in n or "__pycache__" in n for n in names)
+    assert [n for n in names if "/campaigns/" in n] == [proj + "campaigns/.gitkeep"]
