@@ -8,7 +8,8 @@
     claude-ai/*.skill    one upload per skill (same as package_skills.py)
     claude-code/         the tracked repo, symlinks replaced by real files
 
-Only git-tracked files go in, so live files, saves, dist/ and caches never ship.
+Only git-tracked files go in (outside git: the tree minus .gitignore'd
+kinds), and never campaigns/ -- your own saves stay out of a shared bundle.
 """
 
 from __future__ import annotations
@@ -29,16 +30,47 @@ ROOT = Path(__file__).resolve().parent.parent
 TOP = "solo-dm-engine"
 
 
-def tracked_files() -> list[str]:
-    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, check=True)
-    return sorted(p for p in out.stdout.decode().split("\0") if p)
+SKIP_TOP = {".git", "dist"}
+KEEP_IN_CAMPAIGNS = {"campaigns/.gitkeep"}
+
+
+def _git(*args: str) -> str | None:
+    try:
+        proc = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+    except FileNotFoundError:
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _shippable(rel: str) -> bool:
+    if rel.startswith("campaigns/") and rel not in KEEP_IN_CAMPAIGNS:
+        return False  # saves, live files, memory records: never in a shared bundle
+    parts = rel.split("/")
+    return (parts[0] not in SKIP_TOP and not set(parts) & package_skills.SKIP_DIRS
+            and not rel.endswith((".pyc", ".tmp")))
+
+
+def project_files() -> list[str]:
+    listed = _git("ls-files", "-z")
+    if listed is not None and _git("rev-parse", "HEAD") is not None:
+        files = [p for p in listed.split("\0") if p]
+    else:  # not a git checkout (e.g. an unzipped bundle)
+        files = []
+        for dirpath, dirnames, filenames in os.walk(ROOT):
+            rel_dir = Path(dirpath).relative_to(ROOT)
+            for d in list(dirnames):
+                if (ROOT / rel_dir / d).is_symlink():  # a linked dir is one entry, like git
+                    dirnames.remove(d)
+                    files.append((rel_dir / d).as_posix())
+            files += [(rel_dir / f).as_posix() for f in filenames]
+    return sorted(f for f in files if _shippable(f))
 
 
 def version() -> str:
-    sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
-                         capture_output=True, text=True, check=True).stdout.strip()
-    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
-                           capture_output=True, text=True, check=True).stdout.strip()
+    sha = (_git("rev-parse", "--short", "HEAD") or "").strip()
+    if not sha:
+        return f"{date.today():%Y%m%d}-local"
+    dirty = (_git("status", "--porcelain", "--untracked-files=no") or "").strip()
     return f"{date.today():%Y%m%d}-{sha}" + ("-dirty" if dirty else "")
 
 
@@ -76,7 +108,7 @@ def main() -> int:
         for skill in skills:
             built = package_skills.package(skill, Path(tmp))
             zf.write(built, f"{TOP}/claude-ai/{built.name}")
-        count = sum(add_tree(zf, rel, f"{TOP}/claude-code") for rel in tracked_files())
+        count = sum(add_tree(zf, rel, f"{TOP}/claude-code") for rel in project_files())
     print(f"\n{target}: {len(skills)} skills + {count} project files")
     return 0
 

@@ -649,3 +649,4 @@ def test_share_bundle(tmp_path):
     assert proj + "CLAUDE.md" in names and proj + ".claude/skills/rest/scripts/ledger_core.py" in names
     assert proj + ".claude/skills/rest/references/ledger-schema.json" in names
     assert not any("live_" in n or "/dist/" in n or "__pycache__" in n for n in names)
+    assert [n for n in names if "/campaigns/" in n] == [proj + "campaigns/.gitkeep"]
