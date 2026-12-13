@@ -37,7 +37,8 @@ your campaign, not a bug.
 
 - Not 2024 rules: no Weapon Mastery, no Heroic Inspiration, no 2024 species
   or feats.
-- No class tables are built in. Level-ups read them from the SRD you add, so
-  homebrew classes work the same way.
+- Not the whole of 5e: the SRD 5.1 ships with it (one subclass per class,
+  one feat). Level-ups read class tables from that text, so a class or
+  subclass from another book works if you add its table the same way.
 - It doesn't write the story. Tone, pacing and style come from you (Project
   instructions) and Claude.

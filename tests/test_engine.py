@@ -838,6 +838,10 @@ def test_share_bundle(tmp_path):
             ("character.json", "setup.json", "advancement.json", "README.md")} <= set(names)
     assert proj + "CLAUDE.md" in names and proj + ".claude/skills/rest/scripts/ledger_core.py" in names
     assert proj + ".claude/skills/rest/references/ledger-schema.json" in names
+    assert proj + "srd/01-races-and-classes.md" in names
+    web = {n for n in names if n.startswith("solo-dm-engine/claude-ai/srd/")}
+    assert web == {f"solo-dm-engine/claude-ai/srd/{n}" for n in
+                   ("srd-core-rules-and-classes.md", "srd-spells.md", "srd-monsters-and-items.md")}
     assert not any("live_" in n or "/dist/" in n or "__pycache__" in n for n in names)
     assert [n for n in names if "/campaigns/" in n] == [proj + "campaigns/.gitkeep"]
 
@@ -885,3 +889,36 @@ def test_starter_campaign_imports_and_plays(tmp_path):
     # the opening plays: cast, take a hit, reach the first milestone
     state(live, "spend spell_slots.1", "damage 5", "milestone 2")
     tool("levelup", "levelup_tool.py", "trigger", live, "--to", "2")  # exit 0 = trigger fired (4 = not)
+
+
+# ---------------------------------------------------------------------------
+# SRD text
+# ---------------------------------------------------------------------------
+
+SRD_CLASSES = ("Barbarian", "Bard", "Cleric", "Druid", "Fighter", "Monk", "Paladin",
+               "Ranger", "Rogue", "Sorcerer", "Warlock", "Wizard")
+
+
+def test_srd_files_are_attributed_and_complete():
+    files = sorted((ROOT / "srd").glob("0*.md"))
+    assert [f.name for f in files] == ["01-races-and-classes.md", "02-equipment-and-rules.md",
+                                       "03-spells.md", "04-magic-items.md", "05-monsters.md"]
+    for f in files:
+        assert "Creative Commons Attribution 4.0" in f.read_text(encoding="utf-8")[:600], f.name
+    classes = (ROOT / "srd" / "01-races-and-classes.md").read_text(encoding="utf-8")
+    for cls in SRD_CLASSES:  # level-ups read these tables
+        start = classes.index(f"\n# {cls}\n")
+        assert "| Level" in classes[start:start + 20000] or "| 1st" in classes[start:start + 20000], cls
+
+
+def test_bundle_srd_joins_keep_one_attribution_each():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import build_bundle
+    web = build_bundle.web_srd()
+    cli = {p: (ROOT / "srd" / p).read_text(encoding="utf-8") for p in
+           sum(build_bundle.WEB_SRD.values(), ())}
+    for name, parts in build_bundle.WEB_SRD.items():
+        assert web[name].count("Creative Commons Attribution 4.0") == 1
+        assert web[name].startswith(cli[parts[0]])
+        for p in parts[1:]:
+            assert web[name].endswith(build_bundle._strip_attribution(cli[p]))
