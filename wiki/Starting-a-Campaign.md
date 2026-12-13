@@ -1,10 +1,15 @@
 # Starting a Campaign
 
-Two ways in:
+Three ways in:
 
 - **With a sheet:** upload it (D&D Beyond PDF or export) and say
   `/importcharacter`.
 - **Without one:** say **"new campaign"** and build the character with Claude.
+- **Just play:** say **"start the starter campaign"**. You get Hesk Ironvow,
+  a level 1 hill dwarf Life cleric, dropped into *Coldwater Delve*: miners
+  broke into a sealed shaft, one hasn't come home, and the canary has
+  stopped singing. Claude still asks about leveling, HP and content
+  boundaries before it starts.
 
 ## What Claude asks
 

@@ -48,6 +48,16 @@ the arithmetic and the write.
    Never overwrites an existing file.
 6. Start play with /startsession (`resume` opens session 1).
 
+## Starter campaign
+
+"Start the starter campaign" / "just let me play": use `starter/` (Claude
+Code) or the `claude-ai/starter/` files in Project knowledge. Show the
+summary from the starter `README.md`, then ask the two advancement questions
+anyway (the files default to milestone + fixed HP) and whether the content
+boundaries suit. Patch only what the player changes, then run step 5 with
+`--slug coldwater --name "Coldwater Delve"` and the three starter files.
+Open with the hook from the README, verbatim.
+
 ## Re-import (existing campaign)
 
 A build merge, never a replacement. Ground-truth level-ups from D&D Beyond

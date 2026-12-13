@@ -1,0 +1,36 @@
+{
+  "in_game_datetime": "1492-04-02T06:00",
+  "current_location": "Coldwater Delve, the adit mouth",
+  "main_objective": "Find out what came out of the sealed shaft, and bring Tamsin Reed home",
+  "campaign_configuration": {
+    "setting": "Coldwater Delve, a mining village in the Grey Teeth foothills",
+    "genre": ["fantasy", "horror-tinged"], "tone": "grounded, lamplit dread",
+    "structure": "single dungeon that opens into a regional campaign",
+    "lethality": "dangerous but telegraphed", "unbalanced_threats": true,
+    "approved_sources": ["SRD 5.1"], "legacy_material_policy": "case by case"
+  },
+  "content_boundaries": {"fade_to_black": ["graphic gore"], "prohibited": [], "ask_first": []},
+  "narrative_preferences": {"detail_level": "high", "exploration_granularity": "purposeful",
+    "travel_compression": "high", "grid_preference": "theater of the mind", "roll_mode": "engine"},
+  "npcs": [
+    {"name": "Odile Varr", "disposition": "anxious, hiding something", "status": "mine owner",
+     "relationship": "hired you through the shrine"},
+    {"name": "Brannoc Teel", "disposition": "blunt, frightened", "status": "shift foreman",
+     "relationship": "led the crew that broke the seal"},
+    {"name": "Tamsin Reed", "disposition": "unknown", "status": "missing three days",
+     "relationship": "the miner who did not come home"}
+  ],
+  "quests": [
+    {"name": "The Sealed Shaft", "status": "active",
+     "goal": "Learn what was sealed below the third level and why"},
+    {"name": "Bring Tamsin Home", "status": "active", "goal": "Find Tamsin Reed, alive or dead"}
+  ],
+  "clocks_and_threats": [
+    {"name": "The dark spreads", "type": "threat clock", "value": 0, "max": 6,
+     "notes": "ticks each night the shaft stays open; at 6 something walks into the village"}
+  ],
+  "known_locations": [
+    {"name": "Coldwater Delve", "notes": "forty families, one chapel, the mine"},
+    {"name": "The sealed shaft", "notes": "third level, east drift; the seal was old dwarven stonework"}
+  ]
+}

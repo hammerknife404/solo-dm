@@ -834,6 +834,8 @@ def test_share_bundle(tmp_path):
             "solo-dm-engine/LICENSE"} <= set(names)
     assert len([n for n in names if n.startswith("solo-dm-engine/claude-ai/") and n.endswith(".skill")]) == 9
     proj = "solo-dm-engine/claude-code/"
+    assert {"solo-dm-engine/claude-ai/starter/" + f for f in
+            ("character.json", "setup.json", "advancement.json", "README.md")} <= set(names)
     assert proj + "CLAUDE.md" in names and proj + ".claude/skills/rest/scripts/ledger_core.py" in names
     assert proj + ".claude/skills/rest/references/ledger-schema.json" in names
     assert proj + "srd/01-races-and-classes.md" in names
@@ -863,6 +865,30 @@ def test_wiki_release_notes_page(tmp_path):
     assert "- Highlight here." in page and page.count("Highlight") == 1
     assert f"- Fix things ([#7]({url}/pull/7))" in page and "@dev" not in page
     assert f"[Full diff]({url}/compare/v1...v5.0.2)" in page
+
+
+# ---------------------------------------------------------------------------
+# starter campaign
+# ---------------------------------------------------------------------------
+
+def test_starter_campaign_imports_and_plays(tmp_path):
+    st = ROOT / "starter"
+    save, live = tmp_path / "ledger_coldwater.json", tmp_path / "live_coldwater.json"
+    tool("importcharacter", "importcharacter_tool.py", "new", "--character", st / "character.json",
+         "--setup", st / "setup.json", "--advancement", st / "advancement.json",
+         "--slug", "coldwater", "--name", "Coldwater Delve", "--out", save)
+    tool("startsession", "startsession_tool.py", "resume", save, "--live", live)
+    c = load(live)["character"]
+    ab = {k: core.ability_mod(v) for k, v in c["abilities"].items()}
+    # SRD 5.1 derivations: cleric d8 + CON + Dwarven Toughness; chain mail 16 + shield 2
+    assert c["hp_max"] == 8 + ab["con"] + 1 and c["hp_current"] == c["hp_max"]
+    assert c["ac"] == 18 and c["proficiency_bonus"] == 2 and c["level"] == 1
+    assert c["spellcasting"]["save_dc"] == 8 + 2 + ab["wis"]
+    assert c["saving_throws"]["wis"] == ab["wis"] + 2 and c["saving_throws"]["cha"] == ab["cha"] + 2
+    assert len(c["prepared_spells"]) == ab["wis"] + 1 + 2  # WIS + level, plus 2 domain spells
+    # the opening plays: cast, take a hit, reach the first milestone
+    state(live, "spend spell_slots.1", "damage 5", "milestone 2")
+    tool("levelup", "levelup_tool.py", "trigger", live, "--to", "2")  # exit 0 = trigger fired (4 = not)
 
 
 # ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@
     START-HERE.md        quickstart for both paths (tools/bundle-readme.md)
     DM-STYLE-TEMPLATE.md starter DM voice/tone/challenge notes to copy and edit
     claude-ai/srd/*.md   SRD 5.1 as 3 Project-knowledge uploads (built from srd/)
+    claude-ai/starter/   ready-to-play level 1 campaign files + README hook (from starter/)
     LICENSE              MIT
     claude-ai/*.skill    one upload per skill (same as package_skills.py)
     claude-code/         the tracked repo, symlinks replaced by real files
@@ -137,6 +138,9 @@ def main() -> int:
         zf.writestr(f"{TOP}/START-HERE.md", readme.replace("{VERSION}", ver))
         for name, text in web_srd().items():
             zf.writestr(f"{TOP}/claude-ai/srd/{name}", text)
+        starters = sorted((ROOT / "starter").glob("*.json")) + [ROOT / "starter" / "README.md"]
+        for starter in starters:  # claude.ai has no repo; README carries the hook
+            zf.write(starter, f"{TOP}/claude-ai/starter/{starter.name}")
         for top_file in ("DM-STYLE-TEMPLATE.md", "LICENSE"):
             zf.write(ROOT / top_file, f"{TOP}/{top_file}")
         skills = sorted(p for p in package_skills.SKILLS.iterdir() if (p / "SKILL.md").exists())

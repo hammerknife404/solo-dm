@@ -63,6 +63,8 @@ unzip it, and open `START-HERE.md`. It has two paths:
 
 Then say **"new campaign"** (or upload a character sheet and say
 `/importcharacter`), and **`/startsession`** each time you sit down to play.
+To skip setup entirely, say **"start the starter campaign"**: a level 1
+dwarf cleric and an opening hook, ready to go ([`starter/`](starter/)).
 
 Claude's DM voice is yours to set. Copy [`DM-STYLE-TEMPLATE.md`](DM-STYLE-TEMPLATE.md)
 into your project instructions (claude.ai) or `CLAUDE.local.md` (Claude Code)
