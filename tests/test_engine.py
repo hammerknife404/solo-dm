@@ -835,7 +835,7 @@ def test_share_bundle(tmp_path):
     assert len([n for n in names if n.startswith("solo-dm-engine/claude-ai/") and n.endswith(".skill")]) == 9
     proj = "solo-dm-engine/claude-code/"
     assert {"solo-dm-engine/claude-ai/starter/" + f for f in
-            ("character.json", "setup.json", "advancement.json")} <= set(names)
+            ("character.json", "setup.json", "advancement.json", "README.md")} <= set(names)
     assert proj + "CLAUDE.md" in names and proj + ".claude/skills/rest/scripts/ledger_core.py" in names
     assert proj + ".claude/skills/rest/references/ledger-schema.json" in names
     assert not any("live_" in n or "/dist/" in n or "__pycache__" in n for n in names)

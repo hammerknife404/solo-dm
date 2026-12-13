@@ -30,7 +30,7 @@ by hand after every save. Full guide: https://github.com/hammerknife404/solo-dm/
 4. In a chat in that Project, say **"new campaign"** (or upload your
    sheet and say **/importcharacter**). Claude asks the setup questions:
    setting, tone, boundaries, milestone or XP, fixed or rolled HP. To skip
-   setup, add the 3 files in `claude-ai/starter/` to the Project knowledge
+   setup, add the 4 files in `claude-ai/starter/` to the Project knowledge
    and say **"start the starter campaign"**.
 5. **Saving:** after `/checkpoint` or `/endsession`, Claude gives you
    `ledger_<campaign>.json`. **Download it and replace the copy in the

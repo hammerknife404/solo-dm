@@ -45,7 +45,7 @@ python3 .claude/skills/importcharacter/scripts/importcharacter_tool.py new \
   --slug coldwater --name "Coldwater Delve" --out campaigns/coldwater/ledger_coldwater.json
 ```
 
-Then **/startsession**. On claude.ai the same three files are in the release
+Then **/startsession**. On claude.ai the three files and this README are in the release
 zip under `claude-ai/starter/`: add them to the Project knowledge first.
 
 Want a different character in the same opening? Keep `setup.json` and
