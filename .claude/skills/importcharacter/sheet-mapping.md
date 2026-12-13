@@ -17,6 +17,9 @@ meaningful unmapped non-empty fields instead of dropping them.
   languages.
 - `hp_max`, AC, attacks (to-hit, damage, properties, range), resistances,
   immunities, vulnerabilities.
+- `hp_bonus_per_level`: extra max HP each level beyond Hit Die + CON --
+  Dwarven Toughness 1, Tough 2, Draconic Resilience 1 (sum them). Omit when 0.
+  Check: `levelup_tool.py hp LEDGER` after import should say OK.
 - Features, feats, spellcasting (ability, save DC, attack bonus), known and
   prepared spells, slot maxima, class resources with `max` **and** `recharge`.
 - Hit Dice: `{"max": level, "die": "d10"}`. Multiclass: also `classes`

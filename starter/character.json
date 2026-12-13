@@ -6,6 +6,7 @@
   "background": "Acolyte",
   "level": 1,
   "hp_max": 12,
+  "hp_bonus_per_level": 1,
   "ac": 18,
   "abilities": {"str": 13, "dex": 8, "con": 16, "int": 10, "wis": 16, "cha": 12},
   "proficiency_bonus": 2,

@@ -28,8 +28,14 @@ One level per apply: 4 → 6 is two runs.
 - Proficiency bonus = `2 + (level−1)//4`.
 - Total Hit Dice = total level.
 - **HP:** `fixed` = die/2 + 1 + CON; `rolled` = a real roll, which is final.
-  Minimum 1 per level. Damage taken carries across the new max; 0 HP stays 0.
-  A CON increase applies retroactively to earlier levels.
+  Both add `hp_bonus_per_level` (Dwarven Toughness 1, Tough 2). Minimum 1 per
+  level. Damage taken carries across the new max; 0 HP stays 0. A CON
+  increase, or a new per-level bonus such as Tough, applies retroactively to
+  earlier levels.
+- **HP check:** `levelup_tool.py hp` shows how your max HP is built from your
+  Hit Dice, CON and per-level bonus. Under fixed HP the max must match
+  exactly; under rolled it must fall inside the possible range. The level-up
+  plan runs this check first.
 - New resource pools must say how they recharge.
 - **xp mode:** the next threshold must be given. **milestone:** the next two
   rungs must stay committed.

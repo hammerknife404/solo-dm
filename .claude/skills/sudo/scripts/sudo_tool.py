@@ -11,6 +11,7 @@ validate, and write atomically. ledger_revision is never touched here.
   explain   LEDGER PATH [--new JSON] [--reason R]
   set       LIVE PATH [--value JSON] [--op set|add|sub|append|remove]
                       [--reason R] [--instruction TEXT] [--yes] [--create]
+                      [--hp recompute|keep]
   correct   LIVE PATH  (same flags as set) clerical fix -> state_corrections
   log       LIVE --path P --old JSON --new JSON [--tier N] [--reason R]
   revert    LIVE [--yes]
@@ -20,6 +21,12 @@ or string entry, [level=6] any field=value.
 Ops: set (default) replaces; add/sub apply a numeric delta; append adds VALUE
 to the list at PATH; remove deletes the list entry PATH selects (no --value).
 --create is required to create a key that does not exist yet (typo guard).
+
+HP follows CON: a write that changes a creature's HP per level (its CON
+modifier or hp_bonus_per_level) is refused until --hp says what hp_max does:
+recompute (a real change: hp_max moves by delta x level, damage carries) or
+keep (the old value was mis-entered; hp_max is already right). The choice is
+logged on the entry, and revert replays it in reverse.
 
 Exit codes: classify returns the class 0-3. Otherwise 0 ok, 10 usage,
 11 path unresolved, 12 type conflict, 13 validation failed (nothing written),
@@ -250,7 +257,7 @@ CLASS2_RULES = [
 ]
 
 CLASS1_RULES = [
-    (r"^(character|sidekick)\.(hp_current|hp_max|temp_hp|ac|initiative|speed|size)", "local creature statistic"),
+    (r"^(character|sidekick)\.(hp_current|hp_max|hp_bonus_per_level|temp_hp|ac|initiative|speed|size)", "local creature statistic"),
     (r"^(character|sidekick)\.(abilities|skills|saving_throws|proficiency_bonus|expertise)", "local creature statistic"),
     (r"^(character|sidekick)\.(conditions|exhaustion|inspiration|concentration|death_saves)", "local condition / status"),
     (r"^(character|sidekick)\.rest_state(\.|$)", "rest bookkeeping (written by /rest, locally correctable)"),
@@ -341,6 +348,47 @@ def cascade_hints(ledger: dict, path: str) -> list[str]:
         hints += [f"blind pool {p.get('pool_id')} has {p['next_index']} consumed value(s)"
                   for p in ledger.get("blind_pools") or [] if isinstance(p, dict) and p.get("next_index")]
     return hints
+
+
+# ---------------------------------------------------------------------------
+# HP follows CON
+# ---------------------------------------------------------------------------
+HP_ACTORS = ("character", "sidekick")
+
+
+def per_level_snapshot(ledger: dict) -> dict[str, int]:
+    out = {}
+    for actor in HP_ACTORS:
+        creature = ledger.get(actor)
+        if isinstance(creature, dict):
+            try:
+                out[actor] = core.hp_per_level(creature)
+            except core.ToolError:
+                pass  # malformed CON/bonus: the validator reports it on write
+    return out
+
+
+def hp_follow(ledger: dict, before: dict[str, int], mode: str | None, notes: list[str]) -> bool:
+    """After a write: apply --hp to every creature whose HP per level moved.
+    Raises (nothing written) when it moved and no mode was chosen."""
+    after = per_level_snapshot(ledger)
+    moved = [a for a in after if a in before and after[a] != before[a]]
+    if not moved:
+        return False
+    if mode is None:
+        rows = [f"{a} {before[a]:+d} -> {after[a]:+d} per level x {ledger[a].get('level')} levels = "
+                f"{(after[a] - before[a]) * (ledger[a].get('level') or 0):+d} hp_max" for a in moved]
+        raise core.ToolError(E_REFUSED, "REFUSED - this changes HP per level (CON modifier or "
+                             "hp_bonus_per_level): " + "; ".join(rows) + ". Re-run with --hp recompute "
+                             "(a real change: hp_max follows, damage taken carries) or --hp keep (the old "
+                             "value was mis-entered and hp_max is already right). Nothing written.")
+    for actor in moved:
+        if mode == "recompute":
+            notes.append(core.retro_hp(ledger[actor], before[actor], after[actor], actor))
+        else:
+            notes.append(f"{actor}.hp_max kept at {ledger[actor].get('hp_max')} (--hp keep): "
+                         f"per-level HP {before[actor]:+d} -> {after[actor]:+d}")
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -504,6 +552,7 @@ def cmd_mutate(args, ledger: dict, live: Path, *, correction: bool) -> int:
               file=sys.stderr)
         return E_REFUSED
 
+    hp_before = per_level_snapshot(ledger)
     try:
         parent, acc, created = resolve(ledger, path, create=args.create)
     except PathError as exc:
@@ -533,17 +582,23 @@ def cmd_mutate(args, ledger: dict, live: Path, *, correction: bool) -> int:
             if problem:
                 raise core.ToolError(E_REFUSED, f"REFUSED - {problem}")
         parent[acc] = new
+    hp_moved = hp_follow(ledger, hp_before, args.hp, notes)
+    if args.hp and not hp_moved:
+        notes.append(f"--hp {args.hp} ignored: HP per level is unchanged")
 
     reason_text = args.reason or reason
     if correction:
         if not args.reason:
             raise core.ToolError(E_USAGE, "correct requires --reason (what was entered wrong and why)")
-        append_correction(ledger, path=path, old=old, new=new, reason=args.reason)
+        entry = append_correction(ledger, path=path, old=old, new=new, reason=args.reason)
         logged = "state_corrections[+1]"
     else:
-        append_override(ledger, path=path, old=old, new=new, tier=tier, reason=reason_text,
-                        instruction=args.instruction, cascade=cascade, op=op, applied_by="sudo_tool set")
+        entry = append_override(ledger, path=path, old=old, new=new, tier=tier, reason=reason_text,
+                                instruction=args.instruction, cascade=cascade, op=op,
+                                applied_by="sudo_tool set")
         logged = "sudo_overrides[+1]"
+    if hp_moved:
+        entry["hp"] = args.hp
     failed = _write_live(ledger, live)
     if failed:
         return failed
@@ -601,18 +656,25 @@ def cmd_revert(args, ledger: dict, live: Path) -> int:
         raise core.ToolError(E_REFUSED, f"refusing: {path} is now {_render(current)}, not the "
                              f"{_render(last.get('new'))} that override {last.get('override_id')} wrote. "
                              "Something changed it since; set the value explicitly instead.")
+    hp_before = per_level_snapshot(ledger)
     parent, acc, _ = resolve(ledger, path)
     parent[acc] = last.get("old")
+    notes: list[str] = []
+    # replay the original --hp choice; an entry from before --hp existed moved no HP: keep
+    hp_mode = last.get("hp") if last.get("hp") in ("recompute", "keep") else "keep"
+    hp_moved = hp_follow(ledger, hp_before, hp_mode, notes)
     entry = append_override(ledger, path=path, old=current, new=last.get("old"), tier=tier,
                             reason=f"revert of {last.get('override_id')}", instruction="/sudo revert",
                             cascade=[], op="set", applied_by="sudo_tool revert")
     entry["reverts"] = last.get("override_id")
+    if hp_moved:
+        entry["hp"] = hp_mode
     failed = _write_live(ledger, live)
     if failed:
         return failed
     print(receipt("SUDO OVERRIDE", tier, path, current, last.get("old"), entry["scope_note"], [],
                   f"sudo_overrides[+1] (original preserved) | ledger_revision unchanged "
-                  f"({ledger.get('ledger_revision')})"))
+                  f"({ledger.get('ledger_revision')})", notes))
     return core.E_OK
 
 
@@ -691,6 +753,8 @@ def main() -> int:
         p.add_argument("--op", default="set", choices=["set", "add", "sub", "append", "remove"])
         p.add_argument("--instruction"); p.add_argument("--yes", action="store_true")
         p.add_argument("--create", action="store_true")
+        p.add_argument("--hp", choices=["recompute", "keep"],
+                       help="required when the write changes HP per level (CON, hp_bonus_per_level)")
     p = sub.add_parser("log"); p.add_argument("ledger")
     p.add_argument("--path", required=True); p.add_argument("--old", required=True)
     p.add_argument("--new", required=True); p.add_argument("--tier", type=int, default=1, choices=[0, 1, 2, 3])

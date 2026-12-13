@@ -5,6 +5,7 @@
   plan    LEDGER --to N [--actor character|sidekick]
   apply   LIVE   --to N --patch P.json [--actor character|sidekick]
   diff    OLD NEW
+  hp      LEDGER   read-only: derive the character's max HP and compare
 
 The ONLY writer of character.level and sidekick.level. Mutates the live file
 in place; ledger_revision is untouched (run /checkpoint right after). Carries
@@ -19,6 +20,8 @@ Triggers
 Invariants enforced on apply
   proficiency_bonus == 2 + (N-1)//4      total hit_dice.max == N
   HP gain >= 1 per level                 new pools must carry a recharge tag
+  HP gain = die + CON + hp_bonus_per_level; a CON or bonus change applies to
+  every level already held (delta x old level)
   xp mode: patch.xp_next > old xp_next   milestone: rungs N+1, N+2 committed
   unknown patch keys rejected            campaign-state keys rejected
 
@@ -33,6 +36,9 @@ Multiclass (character only)
 Sidekick classes are not SRD: the values come from the player's own copy of
 the book (see engine/references/sidekicks.md); this tool checks the
 invariants above, not the class table.
+
+hp: fixed method -> the exact expected max; rolled -> the possible range.
+Exit 0 consistent (or not derivable, explained), 12 hp_max outside it.
 
 Exit codes: 0 ok, 4 trigger not fired, 10 usage, 12 patch conflict, 13 validation.
 """
@@ -54,6 +60,7 @@ REPLACE_KEYS = (
     "expertise", "proficiencies", "features", "feats", "abilities", "senses", "languages",
     "attacks", "spellcasting", "known_spells", "prepared_spells", "passive_perception",
     "passive_investigation", "passive_insight", "resistances", "immunities", "vulnerabilities",
+    "hp_bonus_per_level",
 )
 SPECIAL_KEYS = ("hp_max", "hp_gain_roll", "hit_dice", "spell_slots", "class_resources",
                 "xp_next", "ladder_add", "class_taken", "hit_die")
@@ -118,19 +125,20 @@ def check_trigger(ledger: dict, to: int, actor: str) -> tuple[bool, str]:
 # HP
 # ---------------------------------------------------------------------------
 
-def hp_gain(method: str | None, die: str, con_mod: int, patch: dict) -> tuple[int, str]:
+def hp_gain(method: str | None, die: str, creature: dict, patch: dict) -> tuple[int, str]:
     faces = core.die_faces(die)
     if faces is None:
         raise conflict(f"unrecognized hit die {die!r}")
+    per, text = core.hp_per_level(creature), core.per_level_text(creature)
     if method == "fixed":
         base = faces // 2 + 1
-        gain, how = base + con_mod, f"fixed {base} {con_mod:+d} CON"
+        gain, how = base + per, f"fixed {base} {text}"
     elif method == "rolled":
         roll = patch.get("hp_gain_roll")
         if not isinstance(roll, int) or isinstance(roll, bool) or not 1 <= roll <= faces:
             raise conflict(f"hp_method is 'rolled': pass the executed roll_dice.py result (1-{faces}) "
                            "as patch.hp_gain_roll; final, no reroll")
-        gain, how = roll + con_mod, f"rolled {die}={roll} {con_mod:+d} CON"
+        gain, how = roll + per, f"rolled {die}={roll} {text}"
     else:
         raise conflict("character.advancement.hp_method must be committed as 'fixed' or 'rolled'")
     if gain < 1:
@@ -235,13 +243,16 @@ def apply_levelup(ledger: dict, to: int, patch: dict, actor: str) -> list[str]:
     old_level = creature.get("level")
 
     notes += class_notes
-    old_con = core.ability_mod((creature.get("abilities") or {}).get("con", 10))
+    hp_bonus = patch.get("hp_bonus_per_level", 0)
+    if not isinstance(hp_bonus, int) or isinstance(hp_bonus, bool) or hp_bonus < 0:
+        raise conflict("hp_bonus_per_level must be an integer >= 0 (Dwarven Toughness 1, Tough 2)")
+    old_per = core.hp_per_level(creature)
     for key in REPLACE_KEYS:
         if key in patch and creature.get(key) != patch[key]:
             notes.append(f"{key}: {json.dumps(creature.get(key))} -> {json.dumps(patch[key])}")
         if key in patch:
             creature[key] = copy.deepcopy(patch[key])
-    new_con = core.ability_mod((creature.get("abilities") or {}).get("con", 10))
+    new_per = core.hp_per_level(creature)
 
     # HP: damage taken carries across the new maximum; 0 stays 0.
     orig_cur = creature["hp_current"]
@@ -250,15 +261,15 @@ def apply_levelup(ledger: dict, to: int, patch: dict, actor: str) -> list[str]:
         new_max = patch["hp_max"]
         notes.append(f"hp_max: {old_max} -> {new_max} (supplied by sheet)")
     else:
-        if new_con != old_con and isinstance(old_level, int):
-            retro = old_max + (new_con - old_con) * old_level
+        if new_per != old_per and isinstance(old_level, int):
+            retro = old_max + (new_per - old_per) * old_level
             cur, _ = core.merge_hp(cur, old_max, retro)
-            notes.append(f"hp_max: retroactive CON {old_con:+d} -> {new_con:+d} x {old_level} levels: "
-                         f"{old_max} -> {retro}")
+            notes.append(f"hp_max: retroactive per-level HP {old_per:+d} -> {new_per:+d} (CON, "
+                         f"hp_bonus_per_level) x {old_level} levels: {old_max} -> {retro}")
             old_max = retro
         die = (taken or {}).get("hit_die") or (patch.get("hit_dice") or {}).get("die") \
             or (creature.get("hit_dice") or {}).get("die")
-        gain, how = hp_gain(char_adv.get("hp_method"), die, new_con, patch)
+        gain, how = hp_gain(char_adv.get("hp_method"), die, creature, patch)
         new_max = old_max + gain
         notes.append(f"hp_max: {old_max} -> {new_max} (+{gain}; {how})")
     new_cur, why = core.merge_hp(cur, old_max, new_max)
@@ -313,6 +324,36 @@ def build_diff(old: dict, new: dict, actor: str) -> list[str]:
             for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
 
 
+def cmd_hp(ledger: dict) -> int:
+    """Read-only: does character.hp_max match its Hit Dice, CON and bonus?"""
+    char = ledger.get("character") or {}
+    method = ((char.get("advancement") or {}).get("hp_method"))
+    if method not in ("fixed", "rolled"):
+        print("hp_method is not committed ('fixed' | 'rolled'); nothing to derive against")
+        return core.E_OK
+    d = core.derive_hp(char, method)
+    have = char.get("hp_max")
+    print(f"character: {char.get('name')} level {char.get('level')}, hp_method {method}, "
+          f"hp_bonus_per_level {char.get('hp_bonus_per_level', 0)}")
+    print("\n".join(f"  {line}" for line in d["lines"]))
+    if method == "fixed":
+        want, ok = d["exact"], have == d["exact"]
+        print(f"expected hp_max: {want}   ledger: {have}   -> " + ("OK" if ok else f"OFF BY {have - want:+d}"))
+    else:
+        ok = d["low"] <= have <= d["high"]
+        print(f"possible hp_max (rolled): {d['low']}..{d['high']}   ledger: {have}   -> "
+              + ("OK (rolls are not stored; only the range is checkable)" if ok else "OUTSIDE THE RANGE"))
+    if not ok:
+        print("Likely causes: a CON change applied by hand; a per-level bonus not recorded "
+              "(Dwarven Toughness, Tough, Draconic Resilience -> hp_bonus_per_level); a temporary "
+              "max-HP effect (Aid, Heroes' Feast) or a max-HP reduction in play.\n"
+              "Fix a recording error with `/sudo correct character.hp_max --value N --reason ...`, "
+              "or a missing bonus with `/sudo set character.hp_bonus_per_level --value N --create "
+              "--hp keep|recompute`.")
+        return core.E_TYPE
+    return core.E_OK
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Solo DM Engine level-up")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -325,7 +366,11 @@ def main() -> int:
             p.add_argument("--patch", required=True)
     p = sub.add_parser("diff"); p.add_argument("old"); p.add_argument("new")
     p.add_argument("--actor", choices=["character", "sidekick"], default="character")
+    p = sub.add_parser("hp"); p.add_argument("ledger")
     args = ap.parse_args()
+
+    if args.cmd == "hp":
+        return cmd_hp(core.load_ledger(args.ledger))
 
     if args.cmd == "diff":
         rows = build_diff(core.load_ledger(args.old), core.load_ledger(args.new), args.actor)
@@ -363,6 +408,16 @@ def main() -> int:
         if adv.get("mode") == "milestone" and args.actor == "character" and args.to < 20:
             print(f"milestone: rungs {args.to + 1}..{min(args.to + 2, 20)} must be committed after this level "
                   "(patch.ladder_add for any missing)")
+        if args.actor == "character" and adv.get("hp_method") in ("fixed", "rolled"):
+            try:
+                d = core.derive_hp(creature, adv["hp_method"])
+                have = creature.get("hp_max")
+                ok = have == d["exact"] if "exact" in d else d["low"] <= have <= d["high"]
+                print(f"hp check: hp_max {have} " + ("consistent with Hit Dice, CON and "
+                      f"hp_bonus_per_level ({creature.get('hp_bonus_per_level', 0)})" if ok else
+                      "does NOT match its derivation; run `levelup_tool.py hp LEDGER` and settle it first"))
+            except core.ToolError as exc:
+                print(f"hp check: not derivable ({exc})")
         if args.actor == "character":
             classes = creature.get("classes")
             if classes:

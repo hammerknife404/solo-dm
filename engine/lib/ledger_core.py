@@ -320,6 +320,76 @@ def merge_hp(old_cur: float, old_max: float, new_max: float) -> tuple[float, str
     return new_cur, f"carried {damage} damage taken across max {old_max} -> {new_max}"
 
 
+def hp_per_level(creature: dict) -> int:
+    """What every level adds on top of its Hit Die: CON modifier plus
+    hp_bonus_per_level (Dwarven Toughness +1, Tough +2, ...)."""
+    con = (creature.get("abilities") or {}).get("con", 10)
+    bonus = creature.get("hp_bonus_per_level", 0)
+    if not isinstance(bonus, int) or isinstance(bonus, bool):
+        raise ToolError(E_TYPE, f"hp_bonus_per_level must be an integer, got {bonus!r}")
+    return ability_mod(con) + bonus
+
+
+def per_level_text(creature: dict) -> str:
+    con = ability_mod((creature.get("abilities") or {}).get("con", 10))
+    bonus = creature.get("hp_bonus_per_level", 0)
+    return f"{con:+d} CON" + (f" {bonus:+d} bonus" if bonus else "")
+
+
+def retro_hp(creature: dict, old_per: int, new_per: int, label: str) -> str | None:
+    """A per-level HP change (CON modifier, hp_bonus_per_level) applies to every
+    level already held: hp_max moves by delta x level, and damage taken carries
+    across (merge_hp). Returns a note, or None when nothing moved. Levels whose
+    gain was raised to the 1 HP minimum are not special-cased."""
+    levels = creature.get("level")
+    if old_per == new_per or not isinstance(levels, int):
+        return None
+    old_max, old_cur = creature["hp_max"], creature["hp_current"]
+    new_max = max(levels, old_max + (new_per - old_per) * levels)
+    new_cur, why = merge_hp(old_cur, old_max, new_max)
+    creature["hp_max"], creature["hp_current"] = new_max, new_cur
+    return (f"{label}.hp_max: per-level {old_per:+d} -> {new_per:+d} x {levels} levels: "
+            f"{old_max} -> {new_max}; hp_current {old_cur} -> {new_cur} ({why})")
+
+
+def derive_hp(creature: dict, method: str | None) -> dict:
+    """Max HP from Hit Dice, CON and hp_bonus_per_level (2014 PHB / SRD rule:
+    level 1 = the first class's die, maximized; each later level = die/2 + 1
+    under 'fixed', 1..die under 'rolled'; every level + per-level, minimum 1).
+    Returns {'exact': n} for fixed, {'low': a, 'high': b} for rolled, and
+    'lines' showing the arithmetic. Temporary max-HP effects are not modeled."""
+    per = hp_per_level(creature)
+    classes = creature.get("classes")
+    if classes:
+        dice = [(c.get("hit_die"), c.get("level", 0), str(c.get("class"))) for c in classes]
+    else:
+        dice = [((creature.get("hit_dice") or {}).get("die"), creature.get("level", 0),
+                 str(creature.get("class")))]
+    for die, n, cls in dice:
+        if die_faces(die) is None or not isinstance(n, int) or n < 1:
+            raise ToolError(E_TYPE, f"{cls}: cannot derive HP from hit die {die!r} x level {n!r}")
+    text = per_level_text(creature)
+    first_die, first_n, first_cls = dice[0]
+    faces = die_faces(first_die)
+    level1 = max(1, faces + per)
+    lines = [f"level 1 ({first_cls}): {first_die} max {faces} {text} = {level1}"]
+    low = high = exact = level1
+    for i, (die, n, cls) in enumerate(dice):
+        later = n - 1 if i == 0 else n
+        if later <= 0:
+            continue
+        faces = die_faces(die)
+        fixed = max(1, faces // 2 + 1 + per)
+        exact += later * fixed
+        low += later * max(1, 1 + per)
+        high += later * max(1, faces + per)
+        lines.append(f"{later} more {cls} level(s): {later} x ({die}: fixed {faces // 2 + 1}, "
+                     f"rolled 1-{faces}) {text}")
+    if method == "fixed":
+        return {"exact": exact, "lines": lines}
+    return {"low": low, "high": high, "lines": lines}
+
+
 def merge_pool(old: dict | None, new_max: float, label: str) -> tuple[dict, str]:
     """Preserve spent uses when a maximum changes; a brand-new pool starts full."""
     if not isinstance(new_max, (int, float)) or isinstance(new_max, bool) or new_max < 0:

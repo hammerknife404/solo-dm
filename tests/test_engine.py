@@ -920,6 +920,75 @@ def test_starter_campaign_imports_and_plays(tmp_path):
     # the opening plays: cast, take a hit, reach the first milestone
     state(live, "spend spell_slots.1", "damage 5", "milestone 2")
     tool("levelup", "levelup_tool.py", "trigger", live, "--to", "2")  # exit 0 = trigger fired (4 = not)
+    # level 2: Dwarven Toughness rides on every gain (fixed: 5 + CON + 1)
+    assert "hp check: hp_max 12 consistent" in tool("levelup", "levelup_tool.py", "plan", live, "--to", "2").stdout
+    patch = tmp_path / "l2.json"
+    patch.write_text(json.dumps({
+        "proficiency_bonus": 2, "features": c["features"] + ["Channel Divinity: Turn Undead, Preserve Life"],
+        "saving_throws": c["saving_throws"], "skills": c["skills"], "spell_slots": {"1": {"max": 3}},
+        "class_resources": {"Channel Divinity": {"max": 1, "recharge": "short rest"}},
+        "ladder_add": [{"level": 4, "trigger": "The source of the dark is named"}]}))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "2", "--patch", patch)
+    c2 = load(live)["character"]
+    assert c2["hp_max"] == 12 + 5 + ab["con"] + 1 and c2["hp_current"] == c2["hp_max"] - 5
+    tool("levelup", "levelup_tool.py", "hp", live)
+
+
+def test_levelup_new_per_level_bonus_is_retroactive(camp, tmp_path):
+    """Tough as the ASI: +2 per level back to level 1, and +2 on this level's gain."""
+    _, live = camp
+    state(live, "damage 10", "milestone 5")
+    patch = tmp_path / "l5.json"
+    patch.write_text(json.dumps(dict(LEVEL5, feats=["Tough"], hp_bonus_per_level=2,
+                                     ladder_add=[{"level": 7, "trigger": "The toll road reopens"}])))
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "5", "--patch", patch)
+    c = load(live)["character"]
+    assert c["hp_max"] == 34 + 2 * 4 + (6 + 2 + 2) and c["hp_current"] == c["hp_max"] - 10
+    patch.write_text(json.dumps(dict(LEVEL5, proficiency_bonus=3, hp_bonus_per_level=-1)))
+    state(live, "milestone 6")
+    tool("levelup", "levelup_tool.py", "apply", live, "--to", "6", "--patch", patch, ok=12)
+
+
+def test_sudo_con_change_moves_hp_only_by_explicit_choice(camp):
+    _, live = camp
+    state(live, "damage 10")  # 24/34, ranger 4, CON 14 (+2)
+    before = live.read_bytes()
+    out = tool("sudo", "sudo_tool.py", "set", live, "character.abilities.con", "--value", "16",
+               "--reason", "tome", ok=14)
+    assert "+2 -> +3 per level x 4 levels = +4 hp_max" in out.stderr and live.read_bytes() == before
+    tool("sudo", "sudo_tool.py", "set", live, "character.abilities.con", "--value", "16",
+         "--reason", "tome", "--hp", "recompute")
+    led = load(live)
+    assert (led["character"]["hp_current"], led["character"]["hp_max"]) == (28, 38)
+    assert led["sudo_overrides"][-1]["hp"] == "recompute"
+    tool("sudo", "sudo_tool.py", "revert", live)
+    c = load(live)["character"]
+    assert (c["hp_current"], c["hp_max"], c["abilities"]["con"]) == (24, 34, 14)
+    # a mis-entered score with hp_max already right
+    tool("sudo", "sudo_tool.py", "correct", live, "character.abilities.con", "--value", "12",
+         "--reason", "sheet said 12", "--hp", "keep")
+    led = load(live)
+    assert led["character"]["hp_max"] == 34 and led["state_corrections"][-1]["hp"] == "keep"
+    # same modifier: --hp is noted and ignored
+    out = tool("sudo", "sudo_tool.py", "set", live, "character.abilities.con", "--value", "13",
+               "--reason", "x", "--hp", "recompute")
+    assert "ignored" in out.stdout and load(live)["character"]["hp_max"] == 34
+    tool("sudo", "sudo_tool.py", "set", live, "character.hp_bonus_per_level", "--value", "-1",
+         "--create", "--hp", "recompute", ok=13)
+
+
+def test_hp_check_derives_fixed_exactly_and_rolled_as_range(camp, tmp_path):
+    _, live = camp
+    # fixture ranger 4, d10, CON +2, fixed: 12 + 3 x 8 = 36, ledger says 34
+    out = tool("levelup", "levelup_tool.py", "hp", live, ok=12).stdout
+    assert "expected hp_max: 36" in out and "OFF BY -2" in out
+    tool("sudo", "sudo_tool.py", "correct", live, "character.hp_max", "--value", "36", "--reason", "sheet")
+    tool("levelup", "levelup_tool.py", "hp", live)
+    led = load(live)
+    led["character"]["advancement"]["hp_method"] = "rolled"  # rolled: 12 + 3 x (3..12) = 21..48
+    rolled = tmp_path / "rolled.json"
+    rolled.write_text(json.dumps(led))
+    assert "21..48" in tool("levelup", "levelup_tool.py", "hp", rolled).stdout
 
 
 # ---------------------------------------------------------------------------

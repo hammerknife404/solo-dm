@@ -71,9 +71,14 @@ every bonus and DC raised. Restate unchanged values.
 ```
 
 - HP: `fixed` → tool computes (die/2)+1+CON; `rolled` → `roll_dice.py "1dX"`
-  first, pass `hp_gain_roll`; final. Minimum 1 per level. Damage taken carries
-  across the new maximum; 0 HP stays 0. A same-patch CON increase applies to
-  this level and retroactively to earlier ones.
+  first, pass `hp_gain_roll`; final. Both add `hp_bonus_per_level` (Dwarven
+  Toughness 1, Tough 2, Draconic Resilience 1). Minimum 1 per level. Damage
+  taken carries across the new maximum; 0 HP stays 0. A same-patch CON
+  increase or new `hp_bonus_per_level` (e.g. Tough as the ASI) applies to this
+  level and retroactively to earlier ones.
+- `plan` prints an HP check. If hp_max doesn't match its derivation, run
+  `levelup_tool.py hp LEDGER` and settle it (a missing bonus, a hand edit)
+  before applying.
 - Total Hit Dice become N. PB must match N (total level). New pools need a
   recharge tag.
 - Multiclass: `"class_taken": "Rogue"` (required once `classes` has 2+

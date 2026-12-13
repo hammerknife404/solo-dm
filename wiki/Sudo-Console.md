@@ -51,10 +51,24 @@ editing or replacing a pool stays frozen.
 
 Both are append-only.
 
+## HP follows CON
+
+Changing CON (or `hp_bonus_per_level`) changes HP at every level you hold, so
+`/sudo` asks which case this is:
+
+| Flag | When | hp_max |
+|---|---|---|
+| `--hp recompute` | a real change: a tome, a curse, taking Tough | moves by (new − old per level) × level; damage taken carries |
+| `--hp keep` | the old number was a typo and max HP was already right | unchanged |
+
+Example: CON 13 → 14 at level 3 raises the modifier +1 → +2, so `--hp recompute` adds
+**+3** max HP. That arithmetic is the tool's job, not the DM's.
+
 ## revert
 
 Undoes the most recent override, but only if the value is still what that
-override wrote. It appends a reversing entry; history is never deleted.
+override wrote. It appends a reversing entry; history is never deleted. A
+reverted CON change replays its `--hp` choice in reverse.
 
 ## Receipt
 

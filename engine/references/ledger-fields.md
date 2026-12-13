@@ -34,6 +34,12 @@ Full shape: `ledger-schema.json`. Worked example: `example-ledger.json`
   pools and keep spent dice per die.
 - `0 <= hp_current <= hp_max`, `temp_hp >= 0`, death saves 0..3, exhaustion
   0..6 -- for character and sidekick alike.
+- `hp_bonus_per_level` (int >= 0, default 0): max HP per level beyond Hit Die
+  + CON (Dwarven Toughness, Tough, Draconic Resilience). HP per level = CON
+  modifier + this. /levelup adds it to every gain; a change to either one
+  moves hp_max by delta x level (levelup does it itself; /sudo requires `--hp
+  recompute|keep`). `levelup_tool.py hp` derives the expected max: exact under
+  `fixed`, a range under `rolled` (rolls aren't stored).
 
 ## Resources and recharge tags
 
