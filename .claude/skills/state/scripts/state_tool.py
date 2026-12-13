@@ -38,6 +38,10 @@ Clock / combat
   time +1h30m | time +2d | time set ISO   ISO in_game_datetime only; expires timed_effects
                                           whose expires_at has passed (reports them)
   combat start [--order JSON] | combat round N | combat next | combat end
+                                          each round is 6s: 'combat next' (and a forward 'combat
+                                          round N') moves the clock and expires effects; a 1-minute
+                                          spell cast in round 1 ends as round 11 starts. 'combat
+                                          end' reports the elapsed time and prompts /checkpoint
 Blind pools
   pool-add ID --scope TEXT --roll ROLL.json [--expires TEXT] [--group K]
   pool-take ID                            consume next value (printed)
@@ -137,7 +141,27 @@ def clock_text(ledger: dict, dt: datetime) -> str:
     """Format dt the way the campaign clock is written (naive stays naive)."""
     original = str(ledger.get("in_game_datetime") or "").strip().replace("Z", "+00:00")
     naive = datetime.fromisoformat(original).tzinfo is None
-    return (dt.replace(tzinfo=None) if naive else dt).isoformat(timespec="minutes")
+    dt = dt.replace(tzinfo=None) if naive else dt
+    return dt.isoformat(timespec="seconds" if dt.second else "minutes")
+
+
+ROUND = timedelta(seconds=6)
+
+
+def set_clock(ledger: dict, new: datetime, out: list, label: str = "time") -> None:
+    """Move in_game_datetime to new and expire what ran out on the way."""
+    text = clock_text(ledger, new)
+    out.append(f"{label}: {ledger.get('in_game_datetime')} -> {text}")
+    ledger["in_game_datetime"] = text
+    out += core.expire_timed_effects(ledger, new)
+
+
+def advance_rounds(ledger: dict, n: int, out: list) -> None:
+    """Each combat round is 6 seconds of in-game time (prose clocks: skipped)."""
+    cur = core.parse_ts(ledger.get("in_game_datetime"))
+    if cur is None or n <= 0:
+        return
+    set_clock(ledger, cur + n * ROUND, out, label=f"clock (+{n} round{'s' if n > 1 else ''})")
 
 
 def find_item(inv: list, key: str) -> int:
@@ -428,6 +452,8 @@ def op_time(ledger, a, out):
     out.append(f"time: {ledger.get('in_game_datetime')} -> {text}")
     ledger["in_game_datetime"] = text
     out += core.expire_timed_effects(ledger, new)
+    if ledger.get("combat_state"):
+        out.append("note: combat is active; 'combat next' already moves the clock 6 seconds per round")
 
 
 def op_effect(ledger, a, out):
@@ -518,7 +544,8 @@ def op_combat(ledger, a, out):
         if cs:
             raise fail("combat is already active (started_at %s)" % cs.get("started_at"))
         order = _json_list(a.order)
-        ledger["combat_state"] = {"started_at": core.now_iso(), "round": 1, "initiative_order": order}
+        ledger["combat_state"] = {"started_at": core.now_iso(), "round": 1, "initiative_order": order,
+                                  "clock_at_start": ledger.get("in_game_datetime")}
         out.append(f"combat: started round 1 (started_at {ledger['combat_state']['started_at']}; "
                    "retcon horizon now protects this encounter)")
         return
@@ -526,13 +553,23 @@ def op_combat(ledger, a, out):
         raise fail("no active combat")
     if a.action == "end":
         ledger["combat_state"] = None
-        out.append(f"combat: ended after round {cs.get('round')}")
+        rounds = cs.get("round") or 1
+        out.append(f"combat: ended after round {rounds} (about {rounds * 6}s in-game; "
+                   f"clock {ledger.get('in_game_datetime')})")
+        out.append("NEXT: /checkpoint (combat is over); then 'time +Nm' for looting, first aid, catching breath")
     elif a.action == "next":
         cs["round"] = (cs.get("round") or 0) + 1
         out.append(f"combat: round {cs['round']}")
+        advance_rounds(ledger, 1, out)
     elif a.action == "round":
-        cs["round"] = num(a.value or "", "round")
-        out.append(f"combat: round set to {cs['round']}")
+        new = num(a.value or "", "round")
+        old = cs.get("round") or 0
+        if new < old:
+            raise fail(f"round {new} is before round {old}: time cannot run backwards here "
+                       "(a Class 2 /sudo retcon)")
+        cs["round"] = new
+        out.append(f"combat: round set to {new}")
+        advance_rounds(ledger, new - old, out)
     elif a.action == "order":
         cs["initiative_order"] = _json_list(a.value)
         out.append(f"combat: initiative order set ({len(cs['initiative_order'])} entries)")

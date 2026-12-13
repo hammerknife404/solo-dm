@@ -36,7 +36,7 @@ Full op list: `python3 scripts/state_tool.py --help`.
 | failed concentration save | `concentration clear` (ends the linked effect too) |
 | dispelled / dismissed | `effect end Bless` |
 | time passes | `time +1h30m` (ISO clock; expires effects and what they hold) |
-| initiative rolled / fight over | `combat start` / `combat next` / `combat end` |
+| initiative rolled / new round / fight over | `combat start` / `combat next` (+6s on the clock) / `combat end` (then /checkpoint) |
 | blind pool | `roll_dice.py "pool 8d20" --commit "..." --secret --out pool.json`, then `pool-add crypt --scope crypt entrance --roll pool.json`; `pool-take crypt` per use |
 | milestone met in the fiction | `milestone 5` |
 | XP award | `xp +450` |
@@ -49,8 +49,10 @@ Any spell or effect with a duration goes in with `effect add`, never only as
 `concentration` or `temp`: the link is what lets expiry and broken
 concentration clean up after themselves. `--who` is the caster for
 concentration and the bearer for temp HP; name the other targets in `--note`.
-Durations run on the minute clock; the clock does not move during combat
-rounds, so advance `time` after the fight.
+In combat, `combat next` is the clock: each round moves it 6 seconds and
+expires effects on the way (a 1-minute spell cast in round 1 ends as round 11
+starts). Don't add `time` for rounds. After `combat end`, run /checkpoint,
+then `time +Nm` for whatever follows the fight.
 
 After the ops, narrate the consequence and show the state (Delta or Expanded
 per the engine's state-display rules). Changes are live but unsaved until

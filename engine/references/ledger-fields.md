@@ -56,8 +56,10 @@ New pools created by levelup/import must carry a tag.
 Keep `in_game_datetime` ISO-8601 (`1492-03-01T08:00`; fantasy years are fine).
 Then `state_tool 'time +1h'` advances it and expires `timed_effects` whose
 `expires_at` has passed, and `/rest` checks the 24-hour long-rest gate and
-moves the clock to the rest's end. A prose clock still works but every time
-check becomes a DM confirmation (`--dm-confirms-24h`).
+moves the clock to the rest's end. In combat, `combat next` moves it 6
+seconds per round, so the clock can carry seconds (`1492-03-01T08:00:54`).
+A prose clock still works but every time check becomes a DM confirmation
+(`--dm-confirms-24h`), and rounds do not move it.
 
 ## Timed effects
 
