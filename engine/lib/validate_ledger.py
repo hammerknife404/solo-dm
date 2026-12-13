@@ -35,7 +35,7 @@ KNOWN_TOP_LEVEL_KEYS = REQUIRED_TOP | OPTIONAL_TOP
 # Kept in sync with ledger-schema.json's creatureCharacter `properties`.
 KNOWN_CHARACTER_KEYS = {
     "name", "backstory_notes", "sheet_source", "rules_edition", "class", "subclass", "species",
-    "background", "level", "advancement", "xp_mode", "hp_current", "hp_max",
+    "background", "level", "advancement", "xp_mode", "hp_current", "hp_max", "hp_bonus_per_level",
     "temp_hp", "ac", "conditions", "exhaustion", "inspiration", "concentration",
     "death_saves", "abilities", "proficiency_bonus", "saving_throws", "skills",
     "proficiencies", "expertise", "feats", "features", "passive_perception",
@@ -106,6 +106,9 @@ def _check_hp_and_death(creature: dict, label: str, errors: list[str]) -> None:
     temp = creature.get("temp_hp")
     if temp is not None and (not _is_num(temp) or temp < 0):
         errors.append(f"$.{label}.temp_hp: expected >= 0")
+    bonus = creature.get("hp_bonus_per_level")
+    if bonus is not None and (not _is_int(bonus) or bonus < 0):
+        errors.append(f"$.{label}.hp_bonus_per_level: expected integer >= 0")
     death = creature.get("death_saves")
     require_keys(death, {"successes", "failures"}, f"$.{label}.death_saves", errors)
     if isinstance(death, dict):

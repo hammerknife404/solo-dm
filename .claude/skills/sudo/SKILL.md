@@ -62,6 +62,16 @@ Schema names only: slots are `current`/`max`; character items are named by
    to `state_corrections`. A key that doesn't exist yet needs `--create`
    (typo guard). Writes touch only the live file; the revision never changes
    here.
+
+   **HP follows CON.** A write that changes HP per level (CON modifier or
+   `hp_bonus_per_level`) is refused (14) until `--hp` decides; never adjust
+   `hp_max` by hand for it:
+   - `--hp recompute`: a real change (tome, curse, Tough taken). hp_max moves
+     by delta x level; damage taken carries.
+   - `--hp keep`: the old value was mis-entered and hp_max is already right.
+
+   `revert` replays the choice in reverse. To audit `hp_max` itself:
+   `levelup_tool.py hp LEDGER`.
 5. Print the receipt, then the Expanded state display with `Recent Override:`.
 6. No in-game time passes and no NPC reacts; an override is out of character.
 
@@ -74,7 +84,8 @@ override wrote, and appends a reversing entry; it never deletes history.
 no open session · 11 path not found (shows nearest parent and keys; never
 guess) · 12 type conflict · 13 validation (e.g. hp_current > hp_max: raise
 hp_max first) · 14 refused (Class 3, Class 2 without `--yes`, procedure-owned
-path, stale revert, history truncation, pool rewrite).
+path, stale revert, history truncation, pool rewrite, a CON change without
+`--hp`).
 
 ## Receipt
 

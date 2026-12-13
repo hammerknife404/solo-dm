@@ -648,6 +648,11 @@
           "type": "number",
           "minimum": 1
         },
+        "hp_bonus_per_level": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Extra max HP per level on top of Hit Die + CON (Dwarven Toughness 1, Tough 2). Used by /levelup; a change applies to every level held."
+        },
         "temp_hp": {
           "type": "number",
           "minimum": 0
@@ -1055,6 +1060,11 @@
         "hp_max": {
           "type": "number",
           "minimum": 1
+        },
+        "hp_bonus_per_level": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Extra max HP per level on top of Hit Die + CON (Dwarven Toughness 1, Tough 2). Used by /levelup; a change applies to every level held."
         },
         "temp_hp": {
           "type": "number",
