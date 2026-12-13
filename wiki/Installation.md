@@ -8,7 +8,7 @@ solo-dm-engine/
   START-HERE.md
   DM-STYLE-TEMPLATE.md   DM voice, tone and difficulty: copy and edit
   LICENSE
-  claude-ai/             9 .skill files
+  claude-ai/             9 .skill files + srd/ (3 SRD files for Project knowledge)
   claude-code/           project folder
 ```
 
@@ -24,7 +24,8 @@ every save.
    They share one validator, so mixing versions is not supported. Upgrading
    means replacing all 9.
 3. **Create a Project** for the campaign. Add to its knowledge:
-   - the **SRD 5.1** (level-ups read class tables from it)
+   - the **3 SRD files** from `claude-ai/srd/` (level-ups read class tables
+     from them)
    - your character sheet, if you have one
    - optional: `DM-STYLE-TEMPLATE.md`, pasted into the Project instructions
      and edited
@@ -45,8 +46,8 @@ cd solo-dm-engine/claude-code
 claude
 ```
 
-The skills load automatically from `.claude/skills/`. Put the SRD in the folder
-and say **"new campaign"**. For your own DM style, copy `DM-STYLE-TEMPLATE.md`
+The skills load automatically from `.claude/skills/`, and the SRD is already in
+`srd/`. Say **"new campaign"**. For your own DM style, copy `DM-STYLE-TEMPLATE.md`
 to `CLAUDE.local.md` and edit it; Claude Code loads it alongside `CLAUDE.md`,
 and git ignores it. Saves go to `campaigns/<slug>/`. Commit them with
 git if you like; the live file is git-ignored.
