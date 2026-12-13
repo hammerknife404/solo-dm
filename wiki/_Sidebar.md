@@ -19,5 +19,6 @@
 **Help**
 - [Troubleshooting](Troubleshooting)
 - [Development](Development)
+- [Release Notes](Release-Notes)
 
 [⬇ Latest release](https://github.com/hammerknife404/solo-dm/releases/latest)

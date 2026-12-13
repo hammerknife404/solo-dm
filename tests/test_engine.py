@@ -704,3 +704,24 @@ def test_share_bundle(tmp_path):
     assert proj + ".claude/skills/rest/references/ledger-schema.json" in names
     assert not any("live_" in n or "/dist/" in n or "__pycache__" in n for n in names)
     assert [n for n in names if "/campaigns/" in n] == [proj + "campaigns/.gitkeep"]
+
+
+def test_wiki_release_notes_page(tmp_path):
+    sys.path.insert(0, str(ROOT / "tools"))
+    import wiki_release_notes as wrn
+    url = "https://github.com/o/r"
+    rel = lambda tag, **kw: {"tag_name": tag, "html_url": f"{url}/releases/tag/{tag}",
+                             "published_at": "2026-12-13T03:08:44Z", "draft": False, "prerelease": False,
+                             "body": f"## What's Changed\n* Fix things by @dev in {url}/pull/7\n\n"
+                                     f"**Full Changelog**: {url}/compare/v1...{tag}\n", **kw}
+    releases = [rel("v5.0.2"), rel("v5.0.10"), rel("v5.1.0-rc1"), rel("v6.0.0", prerelease=True),
+                rel("v7.0.0", draft=True), rel("v4.9.9")]
+    (tmp_path / "v5.0.10.md").write_text("**Fixes**\n\n- Highlight here.\n")
+    (tmp_path / "r.json").write_text(json.dumps(releases))
+    assert wrn.main([str(tmp_path / "r.json"), "--out", str(tmp_path), "--changelog", str(tmp_path)]) == 0
+    page = (tmp_path / "Release-Notes.md").read_text()
+    heads = [l.split("]")[0][4:] for l in page.splitlines() if l.startswith("## [")]
+    assert heads == ["v5.0.10", "v5.0.2", "v4.9.9"]  # numeric order; no prerelease/draft/rc
+    assert "- Highlight here." in page and page.count("Highlight") == 1
+    assert f"- Fix things ([#7]({url}/pull/7))" in page and "@dev" not in page
+    assert f"[Full diff]({url}/compare/v1...v5.0.2)" in page

@@ -8,6 +8,8 @@ engine/references/            schema, model, fields, persistence, migration, exa
 tests/                        end-to-end tests through every CLI
 tools/package_skills.py       dist/*.skill for claude.ai
 tools/build_bundle.py         dist/solo-dm-engine-<ver>.zip
+tools/changelog/vX.Y.Z.md     player-facing highlights for one release
+tools/wiki_release_notes.py   builds the wiki's Release-Notes page
 .github/workflows/ci.yml      tests on every PR (Python 3.10, 3.13)
 .github/workflows/release.yml test → bundle → GitHub release
 wiki/                         this wiki's source (wiki.yml publishes it on merge)
@@ -48,6 +50,25 @@ python3 tools/build_bundle.py      # the shareable zip
 refuses an existing or malformed version, runs the tests, builds the bundle,
 and publishes it with `tools/release-notes.md` plus GitHub's generated
 changelog.
+
+```
+tools/changelog/vX.Y.Z.md  ──►  Release: notes = highlights + boilerplate + merged PRs
+   (optional, merge first)            │
+                                      └─► starts Wiki ─► Release-Notes page regenerated
+                                                         from every full release
+```
+
+1. Before releasing, add `tools/changelog/vX.Y.Z.md` (a few player-facing
+   bullets) in a PR and merge it. Optional: without it the entry lists only
+   the merged PRs.
+2. Run the Release workflow. When it publishes, it starts the Wiki workflow,
+   which rebuilds [Release Notes](Release-Notes) from the GitHub releases.
+   Prereleases and drafts are left out. A release published by hand in the
+   GitHub UI triggers the same rebuild.
+
+Release-Notes is generated: it is not in `wiki/` and edits to it on the web
+are overwritten. To fix an entry, edit its `tools/changelog/` file; merging
+that to `main` republishes the page.
 
 ## Wiki
 
