@@ -1,0 +1,51 @@
+# Installation
+
+Get `solo-dm-engine-<version>.zip` from
+[Releases](https://github.com/hammerknife404/solo-dm/releases/latest) and unzip it:
+
+```
+solo-dm-engine/
+  START-HERE.md
+  claude-ai/      9 .skill files
+  claude-code/    project folder
+```
+
+Pick one path.
+
+## claude.ai (browser, desktop or mobile app)
+
+1. **Settings:** turn on code execution / file creation, and Skills.
+2. **Upload all 9** `.skill` files from `claude-ai/` (Skills section of
+   Settings → Capabilities, or Customize → Skills, depending on app version).
+   They share one validator, so mixing versions is not supported. Upgrading
+   means replacing all 9.
+3. **Create a Project** for the campaign. Add to its knowledge:
+   - the **SRD 5.1** (level-ups read class tables from it)
+   - your character sheet, if you have one
+   - optional: DM style notes in the Project instructions
+4. Start a chat in the Project: **"new campaign"**. See
+   [Starting a Campaign](Starting-a-Campaign).
+
+> **Important:** on claude.ai the save file has to be put back by hand. After
+> `/checkpoint` or `/endsession`, download `ledger_<campaign>.json` and
+> **replace** the copy in Project knowledge. See [Saves and Recovery](Saves-and-Recovery).
+
+## Claude Code
+
+Requires Python 3.10+. Optional: `pip install jsonschema` (adds a second
+validation layer).
+
+```bash
+cd solo-dm-engine/claude-code
+claude
+```
+
+The skills load automatically from `.claude/skills/`. Put the SRD in the folder
+and say **"new campaign"**. Saves go to `campaigns/<slug>/`. Commit them with
+git if you like; the live file is git-ignored.
+
+## Upgrading
+
+- **claude.ai:** delete the 9 old skills, upload the 9 new ones. Your save file
+  is untouched; older formats are migrated at `/startsession`.
+- **Claude Code:** replace the folder, keep `campaigns/`.

@@ -16,6 +16,13 @@ A Class 1 override still renders an Expanded display.
 leaves PB, HP, Hit Dice, slots, and features stale. Under `player_tracked`,
 "/sudo set character.level 5" means "run /levelup", not "change the number".
 
+`character.classes` levels / hit dice (the class split) → /levelup
+(`class_taken`) or an import merge (`classes`); both re-derive Hit Dice.
+Subclass or class-name fixes on one entry stay writable.
+
+`character.hit_dice.current` / `.max` while per-die pools exist → derived
+totals; edit `character.hit_dice.pools.<die>.current`.
+
 ## Class 3 (frozen)
 
 - Pre-horizon retcons. Horizon = latest of `last_checkpoint`,

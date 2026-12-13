@@ -1,7 +1,7 @@
 A solo D&D 5e (2014 / SRD 5.1) campaign engine for Claude. Every die is actually rolled in code, the campaign lives in one save file that's validated on every write, and HP, slots, Hit Dice, rests, level-ups and time come from tools, not from Claude's memory.
 
 ## Download
-**`solo-dm-engine-{VERSION}.zip`** (below). Unzip and open `START-HERE.md`.
+**`solo-dm-engine-{VERSION}.zip`** (below). Unzip and open `START-HERE.md`. Full guide: the [wiki](https://github.com/hammerknife404/solo-dm/wiki).
 
 ```
 solo-dm-engine/

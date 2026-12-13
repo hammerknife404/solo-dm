@@ -12,6 +12,7 @@ tests/                    end-to-end tests: python3 -m pytest -q tests/
 tools/package_skills.py   builds dist/*.skill for claude.ai upload
 tools/build_bundle.py     builds dist/solo-dm-engine-<ver>.zip to share (both paths)
 .github/workflows/release.yml  Actions -> Release -> Run workflow (vX.Y.Z): test, build, publish
+wiki/                     GitHub wiki source; published by .github/workflows/wiki.yml on merge
 campaigns/<slug>/         ledger_<slug>.json (save), live_<slug>.json (live)
 ```
 
