@@ -343,7 +343,17 @@
       "type": "array",
       "items": {
         "type": "object",
-        "additionalProperties": true
+        "additionalProperties": true,
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "who": {"enum": ["character", "sidekick"]},
+          "started_at": {"type": ["string", "null"]},
+          "expires_at": {"type": ["string", "null"]},
+          "concentration": {"type": "boolean"},
+          "temp_hp": {"type": "integer", "minimum": 0},
+          "temp_hp_active": {"type": "boolean"},
+          "note": {"type": "string"}
+        }
       }
     },
     "combat_state": {

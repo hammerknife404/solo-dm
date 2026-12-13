@@ -506,6 +506,33 @@ def validate(data: Any) -> list[str]:
                     errors.append(f"{path}.next_index: outside pool range")
                 parse_datetime(pool.get("created_at"), f"{path}.created_at", errors)
 
+    effects = data.get("timed_effects", [])
+    if not isinstance(effects, list):
+        errors.append("$.timed_effects: expected array")
+    else:
+        concentrating: dict[str, str] = {}
+        for i, eff in enumerate(effects):
+            path = f"$.timed_effects[{i}]"
+            if not isinstance(eff, dict) or "who" not in eff:
+                continue  # free-form / pre-link entries: expiry only
+            who = eff.get("who")
+            if who not in ("character", "sidekick") or not isinstance(data.get(who), dict):
+                errors.append(f"{path}.who: expected 'character' or 'sidekick' present on this ledger")
+                continue
+            if not isinstance(eff.get("name"), str) or not eff.get("name"):
+                errors.append(f"{path}.name: expected nonempty string")
+            parse_datetime(eff.get("expires_at"), f"{path}.expires_at", errors, True)
+            for key in ("concentration", "temp_hp_active"):
+                if key in eff and not isinstance(eff[key], bool):
+                    errors.append(f"{path}.{key}: expected boolean")
+            if "temp_hp" in eff and (not _is_int(eff["temp_hp"]) or eff["temp_hp"] < 0):
+                errors.append(f"{path}.temp_hp: expected integer >= 0")
+            if eff.get("concentration") is True:
+                if who in concentrating:
+                    errors.append(f"{path}: {who} already concentrates on {concentrating[who]!r} "
+                                  "(one concentration effect per creature)")
+                concentrating[who] = eff.get("name")
+
     combat = data.get("combat_state")
     if isinstance(combat, dict):
         if "started_at" not in combat:

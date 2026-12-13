@@ -59,6 +59,30 @@ Then `state_tool 'time +1h'` advances it and expires `timed_effects` whose
 moves the clock to the rest's end. A prose clock still works but every time
 check becomes a DM confirmation (`--dm-confirms-24h`).
 
+## Timed effects
+
+`state_tool 'effect add NAME --for 1h [--concentration] [--temp-hp N]'` writes:
+
+```json
+{"name": "False Life", "who": "character", "started_at": "1492-03-01T08:00",
+ "expires_at": "1492-03-01T09:00", "temp_hp": 7, "temp_hp_active": true}
+```
+
+- `who`: caster (for `concentration`) and bearer (for `temp_hp`).
+- `concentration: true`: `who.concentration` names this effect. When the
+  concentration ends (failed save, a new spell, 0 HP, death), the effect ends;
+  when the effect ends, the concentration ends. One per creature.
+- `temp_hp` / `temp_hp_active`: the grant, and whether it is still the
+  creature's temp HP. It stops being active when a larger `temp` replaces it,
+  when damage or a long rest uses it up, or when a smaller grant does not
+  take over. On expiry an active grant removes whatever is left of it.
+- `expires_at: null`: lasts until `effect end`.
+
+Every `state_tool` op and `/rest` reconciles these links afterwards.
+`/sudo` edits exactly the path it names and does not reconcile; the next
+`state_tool` op does. Entries without `who` (older ledgers, free-form
+notes) only expire on time.
+
 ## Rest state
 
 `character.rest_state` / `sidekick.rest_state`: `last_long_rest_end`,

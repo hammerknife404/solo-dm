@@ -467,17 +467,97 @@ def canonical_recharge(tag: Any) -> Any:
     return {"short": "short rest", "long": "long rest"}.get(norm, tag)
 
 
-def expire_timed_effects(ledger: dict, now_dt: datetime) -> list[str]:
-    """Remove timed_effects whose expires_at <= now_dt; return report lines."""
-    kept, expired = [], []
+# ---------------------------------------------------------------------------
+# Timed effects
+#
+# An entry may link to creature state:
+#   who            "character" | "sidekick": the caster / bearer
+#   concentration  true -> while active, who.concentration == name; ending
+#                  concentration ends the effect and vice versa
+#   temp_hp        temp HP the effect granted to `who`; temp_hp_active is true
+#                  while that grant is still the creature's temp HP, so expiry
+#                  removes what is left of it (and nothing it does not own)
+# Entries without `who` (older ledgers, world effects) just expire.
+# ---------------------------------------------------------------------------
+
+def effect_label(eff: Any) -> str:
+    if not isinstance(eff, dict):
+        return str(eff)
+    name = eff.get("name") or eff.get("effect") or "effect"
+    return f"{name} ({eff['who']})" if eff.get("who") else str(name)
+
+
+def _unlink_effect(ledger: dict, eff: dict, *, keep_concentration: bool = False) -> list[str]:
+    """Clear the creature state an ending effect owns; return report lines."""
+    who = eff.get("who")
+    c = ledger.get(who) if who in ("character", "sidekick") else None
+    if not isinstance(c, dict):
+        return []
+    lines = []
+    if eff.get("concentration") and not keep_concentration:
+        conc = c.get("concentration")
+        if isinstance(conc, str) and conc.casefold() == str(eff.get("name", "")).casefold():
+            c["concentration"] = None
+            lines.append(f"  {who}: concentration on {conc!r} ends")
+    granted = eff.get("temp_hp") or 0
+    temp = c.get("temp_hp") or 0
+    if eff.get("temp_hp_active") and 0 < temp <= granted:
+        c["temp_hp"] = 0
+        lines.append(f"  {who}: temp HP {temp}->0 (granted by {eff.get('name')})")
+    eff["temp_hp_active"] = False
+    return lines
+
+
+def end_timed_effects(ledger: dict, match, tag: str, **unlink) -> list[str]:
+    """Remove every timed effect for which match(eff) is true, unlinking its
+    state. tag prefixes the report line (EXPIRED / ENDED)."""
+    kept, lines = [], []
     for eff in ledger.get("timed_effects") or []:
-        exp = parse_ts(eff.get("expires_at")) if isinstance(eff, dict) else None
-        if exp is not None and exp <= now_dt:
-            expired.append(f"EXPIRED: {eff.get('name') or eff.get('effect') or eff}")
+        if isinstance(eff, dict) and match(eff):
+            lines.append(f"{tag}: {effect_label(eff)}")
+            lines += _unlink_effect(ledger, eff, **unlink)
         else:
             kept.append(eff)
     ledger["timed_effects"] = kept
-    return expired
+    return lines
+
+
+def release_temp_hp_grants(ledger: dict, who: str) -> None:
+    """who's temp HP no longer comes from any effect (replaced or depleted)."""
+    for eff in ledger.get("timed_effects") or []:
+        if isinstance(eff, dict) and eff.get("who") == who:
+            eff["temp_hp_active"] = False
+
+
+def reconcile_timed_effects(ledger: dict) -> list[str]:
+    """Bring effect links in line with creature state after any mutation:
+    a concentration effect whose caster is no longer concentrating on it ends
+    (failed save, new spell, unconscious, death), and a creature with no temp
+    HP left owes none to any effect. Idempotent; returns report lines."""
+    lines = []
+    for who in ("character", "sidekick"):
+        c = ledger.get(who)
+        if not isinstance(c, dict):
+            continue
+        conc = c.get("concentration")
+        conc = conc.casefold() if isinstance(conc, str) else None
+
+        def lost(e, who=who, conc=conc):
+            return (e.get("who") == who and e.get("concentration")
+                    and str(e.get("name", "")).casefold() != conc)
+        lines += end_timed_effects(ledger, lost, "ENDED (concentration lost)", keep_concentration=True)
+        if not c.get("temp_hp"):
+            release_temp_hp_grants(ledger, who)
+    return lines
+
+
+def expire_timed_effects(ledger: dict, now_dt: datetime) -> list[str]:
+    """Remove timed_effects whose expires_at <= now_dt, clearing the
+    concentration and temp HP they own; return report lines."""
+    def due(eff):
+        exp = parse_ts(eff.get("expires_at"))
+        return exp is not None and exp <= now_dt
+    return end_timed_effects(ledger, due, "EXPIRED")
 
 
 # ---------------------------------------------------------------------------

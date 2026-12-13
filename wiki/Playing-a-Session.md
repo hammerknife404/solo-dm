@@ -20,8 +20,14 @@ flowchart LR
 Damage (temp HP first, resistances, crits at 0 HP), healing, death saves,
 spell slots and class resources, ammunition and consumables, loot, coin (with
 change-making), conditions, exhaustion, concentration (with the DC on
-damage), time (timed effects expire), and combat start, turn order and end.
-Milestones and XP too.
+damage), time, and combat start, turn order and end. Milestones and XP too.
+
+Spells and effects with a duration are tracked with an end time on the
+in-game clock. They are linked to the state they hold up: a concentration
+spell ends when concentration breaks (failed save, a new concentration spell,
+dropping to 0 HP), concentration ends when the spell runs out, and temporary
+HP from a spell such as False Life disappears when the spell does. Temp HP
+from somewhere else is left alone.
 
 Each change is applied by a tool, then narrated, and the state panel is shown.
 Several changes from one event are applied together or not at all.

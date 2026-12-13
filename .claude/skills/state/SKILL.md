@@ -31,8 +31,11 @@ Full op list: `python3 scripts/state_tool.py --help`.
 | loot | `item-add '{"item":"Silver Dagger","qty":1,"weight_each":1}'` |
 | purchase | `coin -5gp +3sp` (never goes negative; make change explicitly) |
 | poisoned / prone | `condition add poisoned`, `condition remove prone` |
-| concentration | `concentration Hunter's Mark` / `concentration clear` |
-| time passes | `time +1h30m` (ISO clock; expires timed effects) |
+| cast a spell with a duration | `effect add Bless --for 1m --concentration`, `effect add Mage Armor --for 8h`, `effect add Alarm --indefinite` |
+| effect that grants temp HP | `effect add False Life --for 1h --temp-hp 7` (expiry removes what is left) |
+| failed concentration save | `concentration clear` (ends the linked effect too) |
+| dispelled / dismissed | `effect end Bless` |
+| time passes | `time +1h30m` (ISO clock; expires effects and what they hold) |
 | initiative rolled / fight over | `combat start` / `combat next` / `combat end` |
 | blind pool | `roll_dice.py "pool 8d20" --commit "..." --secret --out pool.json`, then `pool-add crypt --scope crypt entrance --roll pool.json`; `pool-take crypt` per use |
 | milestone met in the fiction | `milestone 5` |
@@ -41,6 +44,13 @@ Full op list: `python3 scripts/state_tool.py --help`.
 
 Not here: rests (/rest), level changes (/levelup), anything a guard refuses
 (e.g. reviving the dead, moving time backwards, editing a pool) → /sudo.
+
+Any spell or effect with a duration goes in with `effect add`, never only as
+`concentration` or `temp`: the link is what lets expiry and broken
+concentration clean up after themselves. `--who` is the caster for
+concentration and the bearer for temp HP; name the other targets in `--note`.
+Durations run on the minute clock; the clock does not move during combat
+rounds, so advance `time` after the fight.
 
 After the ops, narrate the consequence and show the state (Delta or Expanded
 per the engine's state-display rules). Changes are live but unsaved until
