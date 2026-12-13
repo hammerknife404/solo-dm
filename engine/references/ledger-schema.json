@@ -1,0 +1,1393 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/dnd-solo-ledger-v2.schema.json",
+  "title": "D&D Solo DM Engine Campaign Ledger",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "engine_version",
+    "campaign_slug",
+    "campaign_name",
+    "ledger_revision",
+    "save_metadata",
+    "in_game_datetime",
+    "current_location",
+    "main_objective",
+    "campaign_configuration",
+    "content_boundaries",
+    "narrative_preferences",
+    "character",
+    "npcs",
+    "factions",
+    "quests",
+    "clocks_and_threats",
+    "unresolved_rulings",
+    "session_summaries",
+    "sudo_overrides",
+    "state_corrections"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "2.1.0"
+    },
+    "engine_version": {
+      "type": "string",
+      "const": "5"
+    },
+    "campaign_slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "campaign_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ledger_revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Incremented exactly once per durable save (checkpoint, endsession, import merge). Never written by /sudo or state_tool."
+    },
+    "save_metadata": {
+      "type": "object",
+      "required": [
+        "save_id",
+        "save_type",
+        "saved_at",
+        "last_state_save",
+        "session_status",
+        "session_number"
+      ],
+      "properties": {
+        "save_id": {
+          "type": "string",
+          "minLength": 8
+        },
+        "save_type": {
+          "type": "string",
+          "enum": [
+            "initial",
+            "import",
+            "checkpoint",
+            "session_end",
+            "recovery"
+          ]
+        },
+        "saved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_state_save": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_checkpoint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "last_session_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "last_session_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "session_status": {
+          "type": "string",
+          "enum": [
+            "inactive",
+            "active",
+            "interrupted",
+            "recovery"
+          ],
+          "description": "inactive = closed by endsession (or a fresh import that has not been started). active = a session is open (a SAVE file found in this state means the prior chat never formally ended). interrupted = set by resume when it reopens an `active` save; recovery = set by resume when pending_recovery_save is set. The first successful checkpoint writes `active` over either."
+        },
+        "session_number": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The session currently open, or the most recently closed one. 0 = no session has opened yet (fresh import). Incremented only by `startsession_tool.py resume` on an inactive ledger; never by checkpoint or endsession."
+        },
+        "source_revision": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "recovery_note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Free-text provenance note written by migration/recovery paths (e.g. which timestamps were unknown and filled with the 1970-01-01 sentinel)."
+        },
+        "pending_recovery_save": {
+          "type": "boolean",
+          "description": "Set by migration, reconcile (non-primary winner), overlay-anchor, or extract-record. The next checkpoint or endsession writes save_type 'recovery' and clears it."
+        },
+        "content_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "SHA-256 over a canonical serialization of the ledger, excluding this field, set by every tool on every successful write. Lets a recovery source (persistent memory, a stale copy, a hand-transcribed backup) be proven intact instead of merely assumed to be. Absent on ledgers saved before this field existed -- that is not itself an error."
+        }
+      },
+      "additionalProperties": true
+    },
+    "in_game_datetime": {
+      "type": "string"
+    },
+    "current_location": {
+      "type": "string"
+    },
+    "main_objective": {
+      "type": "string"
+    },
+    "environment": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true
+    },
+    "light_and_visibility": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true
+    },
+    "campaign_configuration": {
+      "type": "object",
+      "required": [
+        "setting",
+        "genre",
+        "tone",
+        "structure",
+        "lethality",
+        "unbalanced_threats",
+        "approved_sources",
+        "legacy_material_policy"
+      ],
+      "properties": {
+        "setting": {
+          "type": "string"
+        },
+        "genre": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tone": {
+          "type": "string"
+        },
+        "structure": {
+          "type": "string"
+        },
+        "lethality": {
+          "type": "string"
+        },
+        "unbalanced_threats": {
+          "type": "boolean"
+        },
+        "approved_sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "legacy_material_policy": {
+          "type": "string"
+        },
+        "rules_interpretation": {
+          "type": "string"
+        },
+        "death_policy": {
+          "type": "string"
+        },
+        "captivity_policy": {
+          "type": "string"
+        },
+        "betrayal_policy": {
+          "type": "string"
+        },
+        "horror_level": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "house_rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "content_boundaries": {
+      "type": "object",
+      "required": [
+        "fade_to_black",
+        "prohibited"
+      ],
+      "properties": {
+        "fade_to_black": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prohibited": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ask_first": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "narrative_preferences": {
+      "type": "object",
+      "required": [
+        "detail_level",
+        "exploration_granularity",
+        "travel_compression",
+        "grid_preference",
+        "roll_mode"
+      ],
+      "properties": {
+        "detail_level": {
+          "type": "string"
+        },
+        "exploration_granularity": {
+          "type": "string"
+        },
+        "travel_compression": {
+          "type": "string"
+        },
+        "grid_preference": {
+          "type": "string"
+        },
+        "roll_mode": {
+          "type": "string",
+          "enum": [
+            "engine",
+            "player"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "character": {
+      "$ref": "#/$defs/creatureCharacter"
+    },
+    "sidekick": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/creatureSidekick"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "npcs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/npc"
+      }
+    },
+    "factions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/faction"
+      }
+    },
+    "quests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/quest"
+      }
+    },
+    "known_locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "clocks_and_threats": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/clock"
+      }
+    },
+    "timed_effects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "combat_state": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "started_at": {
+          "type": "string",
+          "description": "ISO-8601 timestamp set when initiative is rolled. The retcon horizon uses it to protect an in-flight encounter."
+        },
+        "round": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "initiative_order": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "started_at"
+      ]
+    },
+    "blind_pools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/blindPool"
+      }
+    },
+    "pending_session": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/pendingSession"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Must be an object while session_status is open (active/interrupted/recovery) and null while inactive. Holds provisional recap_segments between checkpoints."
+    },
+    "unresolved_rulings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "session_summaries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sessionSummary"
+      }
+    },
+    "sudo_overrides": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sudoOverride"
+      }
+    },
+    "state_corrections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stateCorrection"
+      }
+    },
+    "legacy_extra": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "extensions": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Namespaced extension data for publisher- or module-specific fields that are not part of the core engine. Key each entry by a stable publisher/module id, e.g. extensions.my-module-name. Core validation never inspects this object's contents, and it is exempt from additionalProperties: false elsewhere in this schema -- this is the sanctioned place for extensibility instead."
+    }
+  },
+  "$defs": {
+    "currency": {
+      "type": "object",
+      "properties": {
+        "pp": {
+          "type": "number"
+        },
+        "gp": {
+          "type": "number"
+        },
+        "ep": {
+          "type": "number"
+        },
+        "sp": {
+          "type": "number"
+        },
+        "cp": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "inventoryItem": {
+      "type": "object",
+      "required": [
+        "item",
+        "qty"
+      ],
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item": {
+          "type": "string"
+        },
+        "qty": {
+          "type": "number"
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "equipped": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "attuned": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "consumable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "quest_item": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "weight_each": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "resource": {
+      "type": "object",
+      "required": [
+        "current",
+        "max"
+      ],
+      "properties": {
+        "current": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "recharge": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "creatureCharacter": {
+      "type": "object",
+      "required": [
+        "name",
+        "class",
+        "level",
+        "hp_current",
+        "hp_max",
+        "temp_hp",
+        "ac",
+        "conditions",
+        "exhaustion",
+        "inspiration",
+        "death_saves",
+        "abilities",
+        "proficiency_bonus",
+        "saving_throws",
+        "skills",
+        "passive_perception",
+        "initiative",
+        "speed",
+        "hit_dice",
+        "spell_slots",
+        "class_resources",
+        "inventory",
+        "currency"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "backstory_notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Free-text character backstory/background notes. Descriptive only -- never read as mechanical state."
+        },
+        "sheet_source": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "rules_edition": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "2014",
+            null
+          ],
+          "description": "This engine is SRD 5.1 / 2014 only."
+        },
+        "class": {
+          "type": "string"
+        },
+        "subclass": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "species": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "background": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "advancement": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "hp_current": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hp_max": {
+          "type": "number",
+          "minimum": 1
+        },
+        "temp_hp": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ac": {
+          "type": "number"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exhaustion": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "inspiration": {
+          "type": "boolean",
+          "description": "2014 Inspiration: the character holds it or does not."
+        },
+        "concentration": {
+          "type": [
+            "object",
+            "string",
+            "null"
+          ]
+        },
+        "death_saves": {
+          "type": "object",
+          "required": [
+            "successes",
+            "failures"
+          ],
+          "properties": {
+            "successes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "failures": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            }
+          },
+          "additionalProperties": false
+        },
+        "abilities": {
+          "type": "object",
+          "required": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ],
+          "properties": {
+            "str": {
+              "type": "number"
+            },
+            "dex": {
+              "type": "number"
+            },
+            "con": {
+              "type": "number"
+            },
+            "int": {
+              "type": "number"
+            },
+            "wis": {
+              "type": "number"
+            },
+            "cha": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "proficiency_bonus": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 6
+        },
+        "xp_mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "milestone",
+            "xp",
+            "player_tracked",
+            null
+          ],
+          "description": "Legacy compatibility mirror of advancement.mode, which is canonical. Kept in sync by /levelup, /importcharacter, and the sanity checker's cross-check."
+        },
+        "saving_throws": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "skills": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "proficiencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "expertise": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "feats": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "passive_perception": {
+          "type": "number"
+        },
+        "passive_investigation": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "passive_insight": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "initiative": {
+          "type": "number"
+        },
+        "speed": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "size": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "senses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resistances": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "immunities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vulnerabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "attacks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "spellcasting": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "hit_dice": {
+          "type": "object",
+          "description": "Total Hit Dice. Single die: {current, max, die}. Mixed-die multiclass: {current, max, pools: {dN: {current, max}}} with current/max derived as the pool sums (tools keep them in step); requires character.classes.",
+          "required": [
+            "current",
+            "max"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "die"
+              ]
+            },
+            {
+              "required": [
+                "pools"
+              ]
+            }
+          ],
+          "properties": {
+            "current": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0
+            },
+            "die": {
+              "type": "string"
+            },
+            "pools": {
+              "type": "object",
+              "minProperties": 2,
+              "propertyNames": {
+                "pattern": "^d(4|6|8|10|12)$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "current",
+                  "max"
+                ],
+                "properties": {
+                  "current": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "spell_slots": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/resource"
+          }
+        },
+        "prepared_spells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "known_spells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "class_resources": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/resource"
+          }
+        },
+        "inventory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inventoryItem"
+          }
+        },
+        "currency": {
+          "$ref": "#/$defs/currency"
+        },
+        "encumbrance": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "attunement": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "rest_state": {
+          "type": "object",
+          "description": "Written only by /rest. In-game ISO datetimes; absent on ledgers that predate the rest skill.",
+          "additionalProperties": false,
+          "properties": {
+            "last_long_rest_end": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "last_short_rest_end": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "classes": {
+          "type": "array",
+          "description": "Multiclass breakdown, one entry per class. Optional for a single class. Levels sum to character.level; hit_die per class drives hit_dice.pools and level-up HP.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "class",
+              "level",
+              "hit_die"
+            ],
+            "properties": {
+              "class": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subclass": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "hit_die": {
+                "type": "string",
+                "pattern": "^d(4|6|8|10|12)$"
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "creatureSidekick": {
+      "type": "object",
+      "required": [
+        "name",
+        "level",
+        "hp_current",
+        "hp_max",
+        "temp_hp",
+        "ac",
+        "conditions",
+        "exhaustion",
+        "death_saves",
+        "inventory"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "class": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hp_current": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hp_max": {
+          "type": "number",
+          "minimum": 1
+        },
+        "temp_hp": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ac": {
+          "type": "number"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exhaustion": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "concentration": {
+          "type": [
+            "object",
+            "string",
+            "null"
+          ]
+        },
+        "death_saves": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "initiative": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "speed": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "hit_dice": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true
+        },
+        "class_resources": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/resource"
+          }
+        },
+        "spell_slots": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/resource"
+          }
+        },
+        "inventory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inventoryItem"
+          }
+        },
+        "compensation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "loyalty": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relationship_state": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rest_state": {
+          "type": "object",
+          "description": "Written only by /rest. In-game ISO datetimes; absent on ledgers that predate the rest skill.",
+          "additionalProperties": false,
+          "properties": {
+            "last_long_rest_end": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "last_short_rest_end": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "npc": {
+      "type": "object",
+      "required": [
+        "name",
+        "status"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "relationship": {
+          "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "promises_and_debts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "faction": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    "quest": {
+      "type": "object",
+      "required": [
+        "name",
+        "status"
+      ],
+      "additionalProperties": true
+    },
+    "clock": {
+      "type": "object",
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": true
+    },
+    "blindPool": {
+      "type": "object",
+      "required": [
+        "pool_id",
+        "scope",
+        "values",
+        "next_index",
+        "created_at"
+      ],
+      "properties": {
+        "pool_id": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "next_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "pendingSession": {
+      "type": "object",
+      "required": [
+        "started_at",
+        "recap_segments"
+      ],
+      "properties": {
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_checkpoint_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "recap_segments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unsaved_event_notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "sudoOverride": {
+      "type": "object",
+      "required": [
+        "timestamp",
+        "session",
+        "instruction"
+      ],
+      "properties": {
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "session": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "save_metadata.session_number when the override was made (0 = before the first session opened, e.g. during setup)."
+        },
+        "instruction": {
+          "type": "string"
+        },
+        "scope_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "stateCorrection": {
+      "type": "object",
+      "required": [
+        "timestamp",
+        "session",
+        "path",
+        "old",
+        "new",
+        "reason"
+      ],
+      "properties": {
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "session": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "save_metadata.session_number when the override was made (0 = before the first session opened, e.g. during setup)."
+        },
+        "path": {
+          "type": "string"
+        },
+        "old": {},
+        "new": {},
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "sessionSummary": {
+      "description": "New entries use the structured object shape. A bare string is accepted for entries written before endsession_tool.py existed, when /endsession recorded a session summary as plain prose with no enforced shape -- rejecting that legacy data outright would be worse than tolerating it.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": [
+            "session",
+            "date",
+            "summary"
+          ],
+          "properties": {
+            "session": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "date": {
+              "type": "string"
+            },
+            "started_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ended_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}
